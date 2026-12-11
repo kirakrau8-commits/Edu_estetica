@@ -1,0 +1,238 @@
+import React, { useState, useMemo } from 'react';
+import { PackageCheck, Copy, Check, Search, X } from 'lucide-react';
+import { VONIXX_PRODUCTS_CATALOG } from '../../data/vonixxDatabase';
+import { StockStatus } from '../../data/workshopData';
+import { buildShoppingListText } from '../../utils/workshopLogic';
+import { normalizeSearchText } from '../../utils/detailingLogic';
+import { VonixxBottleMockup } from '../VonixxBottleMockup';
+
+interface InventoryShoppingToolProps {
+  onClose: () => void;
+  stockMap: Record<string, StockStatus>;
+  onChangeStock: (productId: string, status: StockStatus) => void;
+  workshopMode: boolean;
+}
+
+export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
+  onClose,
+  stockMap,
+  onChangeStock,
+  workshopMode,
+}) => {
+  const [search, setSearch] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<'all' | StockStatus>('all');
+  const [includeHalfInList, setIncludeHalfInList] = useState<boolean>(false);
+  const [copied, setCopied] = useState<boolean>(false);
+
+  const counts = useMemo(() => {
+    let cheio = 0;
+    let metade = 0;
+    let acabando = 0;
+    for (const p of VONIXX_PRODUCTS_CATALOG) {
+      const s = stockMap[p.id] ?? 'cheio';
+      if (s === 'cheio') cheio += 1;
+      else if (s === 'metade') metade += 1;
+      else acabando += 1;
+    }
+    return { cheio, metade, acabando };
+  }, [stockMap]);
+
+  const filteredProducts = useMemo(() => {
+    const q = normalizeSearchText(search);
+    return VONIXX_PRODUCTS_CATALOG.filter((item) => {
+      const status = stockMap[item.id] ?? 'cheio';
+      if (statusFilter !== 'all' && status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        normalizeSearchText(item.name).includes(q) ||
+        normalizeSearchText(item.whereToUse).includes(q) ||
+        normalizeSearchText(item.quickAction).includes(q)
+      );
+    });
+  }, [search, statusFilter, stockMap]);
+
+  const shopping = useMemo(
+    () => buildShoppingListText(VONIXX_PRODUCTS_CATALOG, stockMap, includeHalfInList),
+    [stockMap, includeHalfInList]
+  );
+
+  const handleCopyList = async () => {
+    try {
+      await navigator.clipboard.writeText(shopping.formattedText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 mb-5 border-b border-[#27272a]">
+        <div>
+          <h2 className="text-lg sm:text-xl font-bold text-zinc-100 flex items-center gap-2">
+            <PackageCheck className="w-5 h-5 text-blue-400 shrink-0" />
+            Lista de Compras e Controle de Estoque Vonixx
+          </h2>
+          <p className="text-sm text-zinc-400 mt-0.5">
+            Marque o nível de cada produto (Cheio, Na Metade ou Acabando) e copie automaticamente a lista pronta para comprar.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar Controle de Estoque"
+          className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Automatic Shopping List Box */}
+      <div className="p-4 rounded-xl bg-[#09090b] border border-blue-500/35 mb-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold tabular-nums">
+            <span className="text-emerald-400">Cheio: {counts.cheio}</span>
+            <span className="text-zinc-600">·</span>
+            <span className="text-amber-400">Na Metade: {counts.metade}</span>
+            <span className="text-zinc-600">·</span>
+            <span className="text-red-400">Acabando: {counts.acabando}</span>
+          </div>
+          <p className="text-xs text-zinc-300" data-testid="shopping-list-summary">
+            {shopping.itemsToBuy.length === 0
+              ? 'Nenhum produto marcado como Acabando. Marque abaixo para gerar sua lista de reposição.'
+              : `Lista pronta com ${shopping.itemsToBuy.length} ${
+                  shopping.itemsToBuy.length === 1 ? 'produto' : 'produtos'
+                }: ${shopping.itemsToBuy.map((x) => x.item.name).join(', ')}.`}
+          </p>
+          <label className="inline-flex items-center gap-2 text-xs text-zinc-400 cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={includeHalfInList}
+              onChange={(e) => setIncludeHalfInList(e.target.checked)}
+              className="rounded border-zinc-700 bg-zinc-900 text-blue-600 focus:ring-blue-500"
+            />
+            <span>Incluir também itens marcados como &ldquo;Na Metade&rdquo; na lista</span>
+          </label>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopyList}
+          className={`${
+            workshopMode ? 'px-5 py-3.5 text-sm' : 'px-4 py-2.5 text-xs'
+          } inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-500 font-bold text-white transition-colors cursor-pointer whitespace-nowrap shrink-0`}
+        >
+          {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+          <span>{copied ? 'Lista Copiada!' : 'Copiar Lista de Compras'}</span>
+        </button>
+      </div>
+
+      {/* Filter & Search Bar */}
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 mb-4">
+        <div className="relative flex-1 max-w-md">
+          <Search
+            aria-hidden="true"
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-blue-400 pointer-events-none"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Filtrar produto no estoque"
+            placeholder='Buscar produto no estoque (ex: "V-Floc", "Delet", "Prizm")...'
+            className="w-full pl-10 pr-9 py-2.5 rounded-lg bg-[#09090b] border border-[#27272a] text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Limpar busca de estoque"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: 'all' as const, label: `Todos (${VONIXX_PRODUCTS_CATALOG.length})` },
+            { id: 'acabando' as const, label: `Acabando (${counts.acabando})` },
+            { id: 'metade' as const, label: `Na Metade (${counts.metade})` },
+            { id: 'cheio' as const, label: `Cheio (${counts.cheio})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                statusFilter === tab.id
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-[#09090b] border border-[#27272a] text-zinc-300 hover:border-zinc-600'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Product Stock Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 max-h-[460px] overflow-y-auto pr-1">
+        {filteredProducts.map((item) => {
+          const status = stockMap[item.id] ?? 'cheio';
+          return (
+            <div
+              key={item.id}
+              className="p-3 rounded-xl bg-[#09090b] border border-[#27272a] flex flex-col justify-between gap-3"
+            >
+              <div className="flex items-center gap-3">
+                <VonixxBottleMockup product={item} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-extrabold text-zinc-100 truncate">
+                    {item.name}
+                  </div>
+                  <div className="text-[11px] text-zinc-400 truncate">
+                    {item.whereToUse}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'cheio', label: 'Cheio', activeClass: 'bg-emerald-600 text-white' },
+                    { id: 'metade', label: 'Na Metade', activeClass: 'bg-amber-500 text-zinc-950' },
+                    { id: 'acabando', label: 'Acabando', activeClass: 'bg-red-600 text-white' },
+                  ] as const
+                ).map((opt) => {
+                  const isActive = status === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      aria-label={`Marcar ${item.name} como ${opt.label}`}
+                      onClick={() => onChangeStock(item.id, opt.id)}
+                      className={`${
+                        workshopMode ? 'py-2.5 text-xs' : 'py-1.5 text-[11px]'
+                      } rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        isActive
+                          ? opt.activeClass
+                          : 'bg-[#18181b] border border-[#27272a] text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

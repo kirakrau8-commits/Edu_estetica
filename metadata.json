@@ -1,0 +1,6 @@
+{
+  "name": "TOP Detail — Guia Prático de Estética Automotiva (Linha Vonixx)",
+  "description": "Guia prático interativo de estética automotiva profissional para a linha Vonixx com calculadora de diluição, checklist de lavagem, busca inteligente por área ou sintoma e protocolos detalhados.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
