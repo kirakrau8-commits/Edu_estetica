@@ -7,6 +7,7 @@ import {
   X,
   Wrench,
   Droplets,
+  CheckCircle2,
 } from 'lucide-react';
 import { CAR_MAP_ZONES, CarMapZone } from '../../data/workshopData';
 import {
@@ -16,13 +17,23 @@ import {
 } from '../../data/vonixxDatabase';
 import { VonixxBottleMockup } from '../VonixxBottleMockup';
 import { EquipmentThumbnail } from '../EquipmentThumbnail';
+import { SportsCoupe3D } from './SportsCoupe3D';
+import { BrandCostBenefitSelector } from '../BrandCostBenefitSelector';
+import { ProAreaShowcaseStrip } from '../ProAreaShowcaseStrip';
+import { ProductActionLinks } from '../ProductActionLinks';
+import { BrandTierId } from '../../data/brandComparisonData';
+import { PROCEDURE_TO_TOPIC_VIEW, WorkspaceViewId } from '../../data/navigationTree';
 
 interface CarInteractiveMapProps {
   onClose: () => void;
   favoriteIds: string[];
   onToggleFavorite: (procId: string) => void;
   onJumpToProcedure: (procedureId: string, productName: string) => void;
+  onOpenStrengthTopic?: (viewId: WorkspaceViewId) => void;
+  hideCloseButton?: boolean;
   workshopMode: boolean;
+  selectedBrandTiers: Record<string, BrandTierId>;
+  onSelectBrandTier: (procId: string, tier: BrandTierId) => void;
 }
 
 const getPhColor = (ph: PhType) => {
@@ -43,7 +54,11 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
   favoriteIds,
   onToggleFavorite,
   onJumpToProcedure,
+  onOpenStrengthTopic,
+  hideCloseButton = false,
   workshopMode,
+  selectedBrandTiers,
+  onSelectBrandTier,
 }) => {
   const [selectedZone, setSelectedZone] = useState<CarMapZone>(CAR_MAP_ZONES[0]);
   const [soilLevel, setSoilLevel] = useState<SoilLevel>(CAR_MAP_ZONES[0].defaultSoilLevel);
@@ -53,6 +68,7 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
     PROCEDURES_DATABASE[0];
   const modeData = soilLevel === 'heavy' ? procedure.heavyMode : procedure.lightMode;
   const isFav = favoriteIds.includes(procedure.id);
+  const matchingTopicView = PROCEDURE_TO_TOPIC_VIEW[procedure.id];
 
   const handleSelectZone = (zone: CarMapZone) => {
     setSelectedZone(zone);
@@ -61,28 +77,32 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
 
   return (
     <div>
+      {/* Header */}
       <div className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-[#27272a]">
-        <div>
-          <h2 className="text-lg sm:text-xl font-bold text-zinc-100 flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-lg sm:text-xl font-extrabold text-zinc-100 flex items-center gap-2">
             <MapPin className="w-5 h-5 text-blue-400 shrink-0" />
-            Mapa Interativo do Carro
-          </h2>
-          <p className="text-sm text-zinc-400 mt-0.5">
-            Toque em qualquer ponto do veículo (motor, rodas, vidros, lataria, interior, bancos ou teto) para abrir os produtos Vonixx e cuidados exatos.
+            <span>Carro 3D Interativo — Clique na Área Desejada</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
+            Gire o cupê esportivo em 360°, dê zoom e clique em qualquer pino luminoso para ver somente os produtos, equipamentos e cuidados daquela área.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Fechar Mapa Interativo do Carro"
-          className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        {!hideCloseButton && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar Mapa Interativo do Carro"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-zinc-300 bg-[#09090b] border border-[#27272a] hover:text-zinc-100 hover:border-zinc-600 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <X className="w-4 h-4" />
+            <span className="hidden sm:inline">Fechar Mapa</span>
+          </button>
+        )}
       </div>
 
       {/* Quick Zone Selector Strip (Easy for Gloved Hands / Mobile) */}
-      <div className="flex flex-wrap items-center gap-1.5 mb-5">
+      <div className="flex flex-wrap items-center gap-1.5 mb-4">
         {CAR_MAP_ZONES.map((zone) => {
           const active = selectedZone.id === zone.id;
           return (
@@ -104,128 +124,25 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
         })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left: Crisp Top-Down Car Schematic with Interactive Hotspots */}
-        <div className="lg:col-span-5 rounded-xl bg-[#09090b] border border-[#27272a] p-4 sm:p-5 flex flex-col items-center justify-center">
-          <div className="text-xs font-medium text-zinc-400 mb-3 text-center">
-            Clique nos pontos azuis no esquema do veículo
-          </div>
-
-          <div className="relative w-full max-w-[300px] aspect-[3/5] select-none">
-            {/* Technical Automotive Top-Down Blueprint SVG */}
-            <svg
-              viewBox="0 0 300 500"
-              aria-hidden="true"
-              className="w-full h-full drop-shadow-xl"
-            >
-              {/* Subtle blueprint grid */}
-              <defs>
-                <pattern id="carGrid" width="25" height="25" patternUnits="userSpaceOnUse">
-                  <path d="M 25 0 L 0 0 0 25" fill="none" stroke="#18181b" strokeWidth="1" />
-                </pattern>
-              </defs>
-              <rect x="0" y="0" width="300" height="500" rx="16" fill="url(#carGrid)" />
-
-              {/* Wheels (4 corners) */}
-              <rect x="34" y="88" width="24" height="72" rx="8" fill="#27272a" stroke="#52525b" strokeWidth="2" />
-              <rect x="242" y="88" width="24" height="72" rx="8" fill="#27272a" stroke="#52525b" strokeWidth="2" />
-              <rect x="34" y="338" width="24" height="72" rx="8" fill="#27272a" stroke="#52525b" strokeWidth="2" />
-              <rect x="242" y="338" width="24" height="72" rx="8" fill="#27272a" stroke="#52525b" strokeWidth="2" />
-
-              {/* Side Mirrors */}
-              <path d="M 58 175 L 32 186 L 34 202 L 60 198 Z" fill="#18181b" stroke="#52525b" strokeWidth="2" />
-              <path d="M 242 175 L 268 186 L 266 202 L 240 198 Z" fill="#18181b" stroke="#52525b" strokeWidth="2" />
-
-              {/* Main Chassis Silhouette */}
-              <path
-                d="M 92 34 C 125 22, 175 22, 208 34 C 232 42, 244 68, 244 106 L 244 396 C 244 434, 232 458, 208 466 C 175 476, 125 476, 92 466 C 68 458, 56 434, 56 396 L 56 106 C 56 68, 68 42, 92 34 Z"
-                fill="#141418"
-                stroke="#3f3f46"
-                strokeWidth="2.5"
-              />
-
-              {/* Hood / Motor bay lines */}
-              <path
-                d="M 86 58 C 120 48, 180 48, 214 58 L 222 142 L 78 142 Z"
-                fill="#18181b"
-                stroke="#27272a"
-                strokeWidth="1.5"
-              />
-              {/* Headlights */}
-              <path d="M 74 44 Q 95 36 112 46" fill="none" stroke="#60a5fa" strokeWidth="3" strokeLinecap="round" />
-              <path d="M 226 44 Q 205 36 188 46" fill="none" stroke="#60a5fa" strokeWidth="3" strokeLinecap="round" />
-
-              {/* Front Windshield */}
-              <path
-                d="M 82 148 Q 150 134 218 148 L 208 206 Q 150 198 92 206 Z"
-                fill="#0c192c"
-                stroke="#3b82f6"
-                strokeOpacity="0.45"
-                strokeWidth="1.5"
-              />
-
-              {/* Cabin Roof + Interior Seats Hint */}
-              <rect x="86" y="212" width="128" height="148" rx="18" fill="#18181b" stroke="#3f3f46" strokeWidth="1.5" />
-              {/* Front Seats */}
-              <rect x="98" y="226" width="42" height="46" rx="8" fill="#27272a" fillOpacity="0.6" />
-              <rect x="160" y="226" width="42" height="46" rx="8" fill="#27272a" fillOpacity="0.6" />
-              {/* Rear Bench */}
-              <rect x="98" y="294" width="104" height="48" rx="10" fill="#27272a" fillOpacity="0.6" />
-
-              {/* Rear Windshield */}
-              <path
-                d="M 92 366 Q 150 374 208 366 L 218 414 Q 150 426 82 414 Z"
-                fill="#0c192c"
-                stroke="#3b82f6"
-                strokeOpacity="0.4"
-                strokeWidth="1.5"
-              />
-
-              {/* Taillights */}
-              <path d="M 76 456 Q 100 464 118 456" fill="none" stroke="#ef4444" strokeWidth="3" strokeLinecap="round" />
-              <path d="M 224 456 Q 200 464 182 456" fill="none" stroke="#ef4444" strokeWidth="3" strokeLinecap="round" />
-
-              {/* Front / Rear orientation labels */}
-              <text x="150" y="18" textAnchor="middle" fill="#71717a" fontSize="10" fontWeight="600">
-                FRENTE
-              </text>
-              <text x="150" y="492" textAnchor="middle" fill="#71717a" fontSize="10" fontWeight="600">
-                TRASEIRA
-              </text>
-            </svg>
-
-            {/* Clickable Accessible Hotspots */}
-            {CAR_MAP_ZONES.map((zone) => {
-              const isSelected = selectedZone.id === zone.id;
-              return (
-                <button
-                  key={zone.id}
-                  type="button"
-                  onClick={() => handleSelectZone(zone)}
-                  aria-label={`Selecionar área ${zone.label}`}
-                  aria-pressed={isSelected}
-                  style={{ left: `${zone.x}%`, top: `${zone.y}%` }}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                    isSelected
-                      ? 'bg-blue-600 text-white ring-4 ring-blue-500/35 scale-110 z-20'
-                      : 'bg-[#18181b]/95 border border-blue-500/60 text-zinc-100 hover:bg-blue-600 hover:text-white z-10'
-                  }`}
-                >
-                  {zone.shortLabel}
-                </button>
-              );
-            })}
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Left: Interactive 3D Sports Coupe Detailing Studio */}
+        <div className="lg:col-span-6 flex flex-col">
+          <SportsCoupe3D
+            zones={CAR_MAP_ZONES}
+            selectedZoneId={selectedZone.id}
+            onSelectZone={handleSelectZone}
+            workshopMode={workshopMode}
+          />
         </div>
 
-        {/* Right: Dynamic Detail Card for Selected Area */}
-        <div className="lg:col-span-7 rounded-xl bg-[#09090b] border border-[#27272a] p-4 sm:p-5 flex flex-col justify-between gap-4">
+        {/* Right: Focused Area Card (ONLY Products, Equipments, Steps & Warning for clicked part) */}
+        <div className="lg:col-span-6 rounded-xl bg-[#09090b] border border-[#27272a] p-4 sm:p-5 flex flex-col justify-between gap-4">
           <div className="space-y-4">
             {/* Header + Soil Toggle */}
             <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#27272a]">
               <div>
                 <div className="text-xs font-semibold text-blue-400">
-                  Área Selecionada · {procedure.category}
+                  Foco na Área · {procedure.category}
                 </div>
                 <h3 className="text-lg font-extrabold text-zinc-100 mt-0.5">
                   {selectedZone.label}
@@ -259,13 +176,13 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
               </div>
             </div>
 
-            {/* Recommended Products */}
+            {/* Recommended Vonixx Products (Real Photos) */}
             <div>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300 mb-2.5">
                 <Droplets className="w-4 h-4 text-blue-400" />
-                <span>Produtos Vonixx para esta área ({modeData.products.length})</span>
+                <span>Produtos Vonixx para {selectedZone.shortLabel} ({modeData.products.length})</span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 2xl:grid-cols-2 gap-2.5">
                 {modeData.products.map((prod) => (
                   <div
                     key={prod.name}
@@ -288,13 +205,21 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
                           {prod.dilution}
                         </span>
                       </div>
+                      <div className="mt-2">
+                        <ProductActionLinks
+                          brand="Vonixx"
+                          productName={prod.name}
+                          compact
+                          workshopMode={workshopMode}
+                        />
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Required Equipments */}
+            {/* Required Equipments (Real Photos) */}
             <div>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300 mb-2">
                 <Wrench className="w-4 h-4 text-amber-400" />
@@ -315,6 +240,24 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
               </div>
             </div>
 
+            {/* Quick Execution Steps */}
+            <div className="p-3 rounded-lg bg-[#18181b] border border-[#27272a] space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-blue-300">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Passo a Passo ({modeData.subtitle})</span>
+              </div>
+              <ol className="space-y-1.5">
+                {modeData.steps.map((step, idx) => (
+                  <li key={idx} className="flex items-start gap-2 text-xs text-zinc-300 leading-relaxed">
+                    <span className="font-mono text-[11px] font-bold text-blue-400 shrink-0">
+                      {idx + 1}.
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
             {/* Area Critical Care Warning */}
             <div className="p-3 rounded-lg bg-amber-950/25 border border-amber-500/35 flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
@@ -330,29 +273,58 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
             <button
               type="button"
               onClick={() => onToggleFavorite(procedure.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 isFav
                   ? 'bg-amber-500 text-zinc-950'
                   : 'bg-[#18181b] border border-[#27272a] text-zinc-200 hover:border-amber-500/60'
               }`}
             >
               <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-zinc-950' : 'text-amber-400'}`} />
-              <span>{isFav ? 'Salvo na Minha Bancada' : 'Salvar na Minha Bancada'}</span>
+              <span>{isFav ? 'Favoritado' : 'Favoritar'}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() =>
-                onJumpToProcedure(procedure.id, modeData.products[0]?.name ?? '')
-              }
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition-colors cursor-pointer"
-            >
-              <span>Ver passo a passo completo</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {onOpenStrengthTopic && matchingTopicView && (
+                <button
+                  type="button"
+                  onClick={() => onOpenStrengthTopic(matchingTopicView)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#18181b] border border-blue-500/50 hover:bg-blue-600/20 text-xs font-bold text-blue-300 transition-colors cursor-pointer"
+                >
+                  <span>Comparar por Força (🟢🟡🔴)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() =>
+                  onJumpToProcedure(procedure.id, modeData.products[0]?.name ?? '')
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition-colors cursor-pointer"
+              >
+                <span>Abrir protocolo</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Full-width 3-column Seletor de Marcas / Custo-Benefício synced to clicked car area */}
+      <BrandCostBenefitSelector
+        procedureId={procedure.id}
+        selectedTier={selectedBrandTiers[procedure.id] ?? 'equilibrio'}
+        onSelectTier={onSelectBrandTier}
+        collapsible={false}
+        defaultExpanded
+        workshopMode={workshopMode}
+      />
+
+      {/* Pro BR 5L References synced to clicked 3D car area */}
+      <ProAreaShowcaseStrip
+        procedureId={procedure.id}
+        workshopMode={workshopMode}
+      />
     </div>
   );
 };

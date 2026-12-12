@@ -142,12 +142,22 @@ export const StainDiagnosisTool: React.FC<StainDiagnosisToolProps> = ({
                       : 'bg-[#09090b] border-[#27272a] hover:border-zinc-700 text-zinc-200'
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-semibold text-zinc-400">
-                      {item.area} · {item.phLabel}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-12 rounded-lg bg-[#141418] border border-[#27272a] flex items-center justify-center p-1 shrink-0 overflow-hidden">
+                      <img
+                        src={item.imagePath}
+                        alt={item.primaryProduct}
+                        loading="lazy"
+                        className="w-full h-full object-contain"
+                      />
                     </div>
-                    <div className="text-xs sm:text-sm font-bold text-zinc-100 mt-0.5">
-                      {item.symptom}
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-semibold text-zinc-400">
+                        {item.area} · {item.phLabel}
+                      </div>
+                      <div className="text-xs sm:text-sm font-bold text-zinc-100 mt-0.5">
+                        {item.symptom}
+                      </div>
                     </div>
                   </div>
                   <span className="font-mono text-xs font-extrabold text-blue-400 whitespace-nowrap shrink-0">
@@ -163,12 +173,11 @@ export const StainDiagnosisTool: React.FC<StainDiagnosisToolProps> = ({
             <div className="lg:col-span-6 rounded-xl bg-[#09090b] border border-[#27272a] p-5 flex flex-col justify-between gap-4">
               <div className="space-y-4">
                 <div className="flex items-start gap-4">
-                  <div className="w-20 h-24 rounded-xl bg-[#18181b] border border-[#27272a] flex items-center justify-center p-2 shrink-0 overflow-hidden">
+                  <div className="w-24 h-28 rounded-xl bg-gradient-to-b from-zinc-900 to-[#0d0d11] border border-[#27272a] flex items-center justify-center p-2 shrink-0 overflow-hidden">
                     <img
                       src={activeItem.imagePath}
-                      alt={activeItem.primaryProduct}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain"
+                      alt={`Foto oficial ${activeItem.primaryProduct} Vonixx`}
+                      className="w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.75)]"
                     />
                   </div>
                   <div className="min-w-0 flex-1">

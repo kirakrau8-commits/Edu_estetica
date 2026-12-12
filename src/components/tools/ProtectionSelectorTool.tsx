@@ -106,13 +106,23 @@ export const ProtectionSelectorTool: React.FC<ProtectionSelectorToolProps> = ({
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="text-[11px] font-semibold text-blue-400">
-                      {item.category} · {item.baseChemistry}
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-14 h-16 rounded-lg bg-[#141418] border border-[#27272a] flex items-center justify-center p-1 shrink-0 overflow-hidden">
+                      <img
+                        src={item.imagePath}
+                        alt={`Foto oficial ${item.name} Vonixx`}
+                        loading="lazy"
+                        className="w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)]"
+                      />
                     </div>
-                    <h3 className="text-sm font-extrabold text-zinc-100 mt-0.5">
-                      {item.name}
-                    </h3>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-semibold text-blue-400">
+                        {item.category} · {item.baseChemistry}
+                      </div>
+                      <h3 className="text-sm font-extrabold text-zinc-100 mt-0.5 leading-snug">
+                        {item.name}
+                      </h3>
+                    </div>
                   </div>
                   <span
                     className={`w-5 h-5 rounded flex items-center justify-center shrink-0 border ${
@@ -125,7 +135,7 @@ export const ProtectionSelectorTool: React.FC<ProtectionSelectorToolProps> = ({
                   </span>
                 </div>
 
-                <div className="mt-2 font-mono text-xs font-extrabold text-amber-400 tabular-nums">
+                <div className="mt-2.5 font-mono text-xs font-extrabold text-amber-400 tabular-nums">
                   Durabilidade: {item.durabilityLabel}
                 </div>
 
@@ -176,7 +186,15 @@ export const ProtectionSelectorTool: React.FC<ProtectionSelectorToolProps> = ({
               <th className="py-3 px-4 font-semibold">Critério Técnico</th>
               {comparedItems.map((item) => (
                 <th key={item.id} className="py-3 px-4 font-extrabold text-zinc-100">
-                  {item.name}
+                  <div className="flex items-center gap-2.5">
+                    <img
+                      src={item.imagePath}
+                      alt={item.name}
+                      loading="lazy"
+                      className="w-7 h-9 object-contain shrink-0"
+                    />
+                    <span>{item.name}</span>
+                  </div>
                 </th>
               ))}
             </tr>

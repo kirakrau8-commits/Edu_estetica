@@ -2,14 +2,10 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   Beaker,
   CheckSquare,
-  Star,
   RotateCcw,
   Check,
   X,
-  Droplets,
   Wrench,
-  Filter,
-  Trash2,
   BookOpen,
   Search,
   ArrowRight,
@@ -26,11 +22,13 @@ import {
   BookMarked,
   GraduationCap,
   Moon,
+  Camera,
+  Lightbulb,
+  Flame,
 } from 'lucide-react';
 import {
   DILUTION_RATIOS,
   WASH_ORDER_STEPS,
-  PROCEDURES_DATABASE,
   VONIXX_PRODUCTS_CATALOG,
   EQUIPMENT_CATALOG,
   EQUIPMENT_AREAS,
@@ -40,12 +38,14 @@ import {
 } from '../data/vonixxDatabase';
 import {
   ChemicalTimerPreset,
+  PRO_TECHNIQUES_LIST,
   StockStatus,
 } from '../data/workshopData';
+import { BrandTierId } from '../data/brandComparisonData';
+import { PRO_DETAILER_CATALOG } from '../data/proDetailerCatalog';
 import {
   calculateDilution,
   calculateWashProgress,
-  buildWorkbenchSummary,
   filterProductsCatalog,
   filterEquipmentCatalog,
 } from '../utils/detailingLogic';
@@ -65,6 +65,10 @@ import { EpiFirstAidTool } from './tools/EpiFirstAidTool';
 import { GlossaryTool } from './tools/GlossaryTool';
 import { QuizTrainingTool } from './tools/QuizTrainingTool';
 import { InventoryShoppingTool } from './tools/InventoryShoppingTool';
+import { OfficialPhotosGallery } from './tools/OfficialPhotosGallery';
+import { ProTechniquesTool } from './tools/ProTechniquesTool';
+import { ProDetailerCatalogTool } from './tools/ProDetailerCatalogTool';
+import { ProductActionLinks } from './ProductActionLinks';
 
 type ToolGroup = 'box' | 'diagnostico' | 'guias';
 
@@ -76,10 +80,6 @@ interface QuickToolsPanelProps {
   onResetWashSteps: () => void;
   favoriteIds: string[];
   onToggleFavorite: (procId: string) => void;
-  onClearFavorites: () => void;
-  onlyFavorites: boolean;
-  onToggleOnlyFavorites: () => void;
-  cardSoilLevels: Record<string, SoilLevel>;
   onJumpToProcedure: (procedureId: string, productName: string) => void;
   onApplyComboToWorkbench: (procedureIds: string[], soilPreset: SoilLevel) => void;
   workshopMode: boolean;
@@ -95,12 +95,16 @@ interface QuickToolsPanelProps {
   onToggleTimerRun: () => void;
   onResetTimer: () => void;
   onToggleTimerSound: () => void;
+  selectedBrandTiers: Record<string, BrandTierId>;
+  onSelectBrandTier: (procId: string, tier: BrandTierId) => void;
+  hideHubGrid?: boolean;
+  onOpenStrengthTopic?: (viewId: import('../data/navigationTree').WorkspaceViewId) => void;
 }
 
 const VOLUME_PRESETS = [500, 1000, 1500, 2000, 5000];
 
 const PH_FILTERS: { id: PhType | 'all'; label: string }[] = [
-  { id: 'all', label: 'Todos (28)' },
+  { id: 'all', label: `Todos (${VONIXX_PRODUCTS_CATALOG.length})` },
   { id: 'neutro', label: '🟢 pH Neutro' },
   { id: 'alcalino', label: '🔵 pH Alcalino' },
   { id: 'acido', label: '🔴 pH Ácido' },
@@ -126,17 +130,19 @@ const TOOL_GROUP_MAP: Record<Exclude<ActiveToolTab, null>, ToolGroup> = {
   'wash-order': 'box',
   'safety-timer': 'box',
   calculator: 'box',
-  workbench: 'box',
+  'pro-techniques': 'box',
   'stain-finder': 'diagnostico',
   'combo-simulator': 'diagnostico',
   'protection-selector': 'diagnostico',
   'surface-matrix': 'diagnostico',
   products: 'diagnostico',
+  'pro-catalog': 'guias',
   inventory: 'diagnostico',
   'tools-guide': 'guias',
   'epi-safety': 'guias',
   glossary: 'guias',
   quiz: 'guias',
+  'real-gallery': 'guias',
 };
 
 export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
@@ -147,10 +153,6 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   onResetWashSteps,
   favoriteIds,
   onToggleFavorite,
-  onClearFavorites,
-  onlyFavorites,
-  onToggleOnlyFavorites,
-  cardSoilLevels,
   onJumpToProcedure,
   onApplyComboToWorkbench,
   workshopMode,
@@ -165,11 +167,15 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   onToggleTimerRun,
   onResetTimer,
   onToggleTimerSound,
+  selectedBrandTiers,
+  onSelectBrandTier,
+  hideHubGrid = false,
+  onOpenStrengthTopic,
 }) => {
   const [activeGroup, setActiveGroup] = useState<ToolGroup>('box');
   const [volumeInput, setVolumeInput] = useState<string>('1000');
   const [selectedDenominator, setSelectedDenominator] = useState<number>(10);
-  const [catalogMode, setCatalogMode] = useState<'products' | 'equipment'>('products');
+  const [catalogMode, setCatalogMode] = useState<'pro-br' | 'products' | 'equipment'>('pro-br');
   const [catalogSearch, setCatalogSearch] = useState<string>('');
   const [catalogPhFilter, setCatalogPhFilter] = useState<PhType | 'all'>('all');
   const [equipmentSearch, setEquipmentSearch] = useState<string>('');
@@ -188,11 +194,6 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
     DILUTION_RATIOS.find((r) => r.denominator === selectedDenominator) ?? DILUTION_RATIOS[1];
 
   const washProgress = calculateWashProgress(completedWashSteps, WASH_ORDER_STEPS.length);
-  const workbenchSummary = buildWorkbenchSummary(
-    PROCEDURES_DATABASE,
-    favoriteIds,
-    cardSoilLevels
-  );
 
   const lowStockCount = useMemo(
     () =>
@@ -287,9 +288,11 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   return (
     <section
       aria-label="Central de Ferramentas da Oficina"
-      className="w-full max-w-7xl mx-auto px-4 sm:px-6 mb-6"
+      className={hideHubGrid ? 'w-full' : 'w-full max-w-7xl mx-auto px-4 sm:px-6 mb-6'}
     >
       {/* Clean 3-Group Hub Switcher + Modo Oficina (Luvas / OLED) Toggle */}
+      {!hideHubGrid && (
+      <>
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3 mb-3">
         <div
           role="tablist"
@@ -300,7 +303,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             [
               { id: 'box', label: 'Execução no Box (6)', mobileLabel: 'No Box (6)' },
               { id: 'diagnostico', label: 'Diagnóstico & Estoque (6)', mobileLabel: 'Diagnóstico (6)' },
-              { id: 'guias', label: 'Guias & Treinamento (4)', mobileLabel: 'Guias (4)' },
+              { id: 'guias', label: 'Guias & Catálogo 5L (6)', mobileLabel: 'Guias & 5L (6)' },
             ] as const
           ).map((grp) => (
             <button
@@ -344,9 +347,9 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {renderTile({
             tab: 'car-map',
-            kicker: 'Esquema Visual',
-            title: 'Mapa do Carro',
-            subtitle: 'Pontos clicáveis por área',
+            kicker: 'Cupê 3D · 360°',
+            title: 'Mapa 3D do Carro',
+            subtitle: 'Gire em 360° e clique na área',
             icon: <MapPin className="w-4 h-4 text-blue-400 shrink-0" />,
           })}
           {renderTile({
@@ -382,19 +385,12 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             icon: <Beaker className="w-4 h-4 text-blue-400 shrink-0" />,
           })}
           {renderTile({
-            tab: 'workbench',
-            kicker: `Favoritos · ${favoriteIds.length}`,
-            title: 'Minha Bancada',
-            subtitle: onlyFavorites ? 'Filtro ativo' : 'Itens do carro de hoje',
-            icon: (
-              <Star
-                className={`w-4 h-4 shrink-0 ${
-                  favoriteIds.length > 0 ? 'text-amber-400 fill-amber-400' : 'text-zinc-500'
-                }`}
-              />
-            ),
+            tab: 'pro-techniques',
+            kicker: `Macetes · ${PRO_TECHNIQUES_LIST.length} Técnicas`,
+            title: 'Técnicas & Macetes',
+            subtitle: 'V-Cut no vidro, Izer na lata...',
+            icon: <Lightbulb className="w-4 h-4 text-amber-400 shrink-0" />,
             accent: 'amber',
-            highlightActive: onlyFavorites,
           })}
         </div>
       )}
@@ -432,9 +428,9 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
           })}
           {renderTile({
             tab: 'products',
-            kicker: '28 Quím. · 24 Equip.',
-            title: 'Catálogo Visual',
-            subtitle: 'Fotos reais e funções',
+            kicker: `${PRO_DETAILER_CATALOG.length} Pro 5L · ${VONIXX_PRODUCTS_CATALOG.length} Vonixx`,
+            title: 'Catálogo Pro & Visual',
+            subtitle: 'Galões 5L, fotos e reviews',
             icon: <BookOpen className="w-4 h-4 text-blue-400 shrink-0" />,
           })}
           {renderTile({
@@ -449,7 +445,22 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
       )}
 
       {activeGroup === 'guias' && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          {renderTile({
+            tab: 'pro-catalog',
+            kicker: `${PRO_DETAILER_CATALOG.length} Itens · 8 Marcas`,
+            title: 'Catálogo Pro BR (5L)',
+            subtitle: 'Sucesso no YouTube & Insta',
+            icon: <Flame className="w-4 h-4 text-amber-400 shrink-0" />,
+            accent: 'amber',
+          })}
+          {renderTile({
+            tab: 'real-gallery',
+            kicker: `${VONIXX_PRODUCTS_CATALOG.length} Fotos Oficiais`,
+            title: 'Fotos Reais Vonixx',
+            subtitle: 'Todos os frascos verdadeiros',
+            icon: <Camera className="w-4 h-4 text-blue-400 shrink-0" />,
+          })}
           {renderTile({
             tab: 'tools-guide',
             kicker: 'Cores & Graus',
@@ -483,12 +494,16 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
         </div>
       )}
 
+      </>
+      )}
+
       {/* Active Tool Expanded Interactive Workspace */}
       {activeTool !== null && (
         <div
+          key={activeTool}
           role="region"
           aria-label="Painel de Ferramenta Ativa"
-          className={`mt-4 rounded-2xl border border-[#27272a] p-5 sm:p-6 shadow-2xl ${
+          className={`view-fade-in ${hideHubGrid ? 'mt-0' : 'mt-4'} rounded-2xl border border-[#27272a] p-4 sm:p-6 shadow-xl ${
             workshopMode ? 'bg-[#09090b]' : 'bg-[#18181b]'
           }`}
         >
@@ -499,7 +514,11 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
               favoriteIds={favoriteIds}
               onToggleFavorite={onToggleFavorite}
               onJumpToProcedure={onJumpToProcedure}
+              onOpenStrengthTopic={onOpenStrengthTopic}
+              hideCloseButton={hideHubGrid}
               workshopMode={workshopMode}
+              selectedBrandTiers={selectedBrandTiers}
+              onSelectBrandTier={onSelectBrandTier}
             />
           )}
 
@@ -597,26 +616,56 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             />
           )}
 
-          {/* EXISTING: CATÁLOGO VISUAL PRODUTOS (28) & EQUIPAMENTOS (24) */}
+          {/* NEW TAB: GALERIA OFICIAL DE FOTOS REAIS VONIXX */}
+          {activeTool === 'real-gallery' && (
+            <OfficialPhotosGallery
+              onClose={() => onSelectTool(null)}
+              onJumpToProcedure={onJumpToProcedure}
+              workshopMode={workshopMode}
+            />
+          )}
+
+          {/* NEW: CATÁLOGO PROFISSIONAL BR (GALÕES 5L & SUCESSOS DAS REDES) */}
+          {activeTool === 'pro-catalog' && (
+            <ProDetailerCatalogTool
+              onClose={() => onSelectTool(null)}
+              workshopMode={workshopMode}
+            />
+          )}
+
+          {/* EXISTING: CATÁLOGO VISUAL PRODUTOS (PRO BR 5L + VONIXX 32 + EQUIPAMENTOS 24) */}
           {activeTool === 'products' && (
             <div>
               <div className="flex flex-wrap items-start justify-between gap-4 pb-4 mb-5 border-b border-[#27272a]">
                 <div>
                   <h2 className="text-lg sm:text-xl font-bold text-zinc-100 flex items-center gap-2">
                     <BookOpen className="w-5 h-5 text-blue-400 shrink-0" />
-                    Guia Visual — Produtos Vonixx & Equipamentos
+                    Guia Visual — Catálogo Pro BR (5L), Linha Vonixx &amp; Equipamentos
                   </h2>
                   <p className="text-sm text-zinc-400 mt-0.5">
-                    Consulte rapidamente as fotos reais e para que serve cada produto Vonixx, escova, pincel e equipamento.
+                    Consulte rapidamente os produtos mais usados por detailers no Brasil em galões 5L, toda a linha Vonixx e equipamentos com fotos reais.
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <div
                     role="tablist"
-                    aria-label="Alternar entre Produtos Vonixx e Equipamentos"
-                    className="inline-flex items-center p-1 rounded-xl bg-[#09090b] border border-[#27272a]"
+                    aria-label="Alternar entre Catálogo Pro BR 5L, Produtos Vonixx e Equipamentos"
+                    className="inline-flex flex-wrap items-center p-1 rounded-xl bg-[#09090b] border border-[#27272a] gap-1"
                   >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={catalogMode === 'pro-br'}
+                      onClick={() => setCatalogMode('pro-br')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                        catalogMode === 'pro-br'
+                          ? 'bg-amber-500 text-zinc-950'
+                          : 'text-zinc-400 hover:text-zinc-100'
+                      }`}
+                    >
+                      Pro BR · Galões 5L ({PRO_DETAILER_CATALOG.length})
+                    </button>
                     <button
                       type="button"
                       role="tab"
@@ -628,7 +677,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                           : 'text-zinc-400 hover:text-zinc-100'
                       }`}
                     >
-                      Produtos Vonixx (28)
+                      Linha Vonixx ({VONIXX_PRODUCTS_CATALOG.length})
                     </button>
                     <button
                       type="button"
@@ -641,7 +690,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                           : 'text-zinc-400 hover:text-zinc-100'
                       }`}
                     >
-                      Equipamentos & Escovas (24)
+                      Equipamentos (24)
                     </button>
                   </div>
 
@@ -656,7 +705,9 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                 </div>
               </div>
 
-              {catalogMode === 'products' ? (
+              {catalogMode === 'pro-br' ? (
+                <ProDetailerCatalogTool embedded workshopMode={workshopMode} />
+              ) : catalogMode === 'products' ? (
                 <>
                   <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 mb-5">
                     <div className="relative flex-1 max-w-md">
@@ -718,7 +769,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                         }}
                         className="mt-3 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white cursor-pointer"
                       >
-                        Ver todos os 28 produtos
+                        Ver todos os {VONIXX_PRODUCTS_CATALOG.length} produtos
                       </button>
                     </div>
                   ) : (
@@ -759,20 +810,28 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                                 {item.role}
                               </p>
                             </div>
-                            <div className="mt-2.5 pt-2 border-t border-zinc-800/80 flex items-center justify-between gap-2">
-                              <span className="text-[11px] text-zinc-500 truncate">
-                                {item.relatedCategory}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onJumpToProcedure(item.relatedProcedureId, item.name)
-                                }
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-400 hover:text-blue-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                              >
-                                <span>Ver protocolo</span>
-                                <ArrowRight className="w-3 h-3" />
-                              </button>
+                            <div className="mt-2.5 pt-2 border-t border-zinc-800/80 space-y-2">
+                              <ProductActionLinks
+                                brand="Vonixx"
+                                productName={item.name}
+                                compact
+                                workshopMode={workshopMode}
+                              />
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] text-zinc-500 truncate">
+                                  {item.relatedCategory}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onJumpToProcedure(item.relatedProcedureId, item.name)
+                                  }
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-400 hover:text-blue-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                                >
+                                  <span>Ver protocolo</span>
+                                  <ArrowRight className="w-3 h-3" />
+                                </button>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -1125,162 +1184,13 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             </div>
           )}
 
-          {/* EXISTING: MINHA BANCADA */}
-          {activeTool === 'workbench' && (
-            <div>
-              <div className="flex flex-wrap items-start justify-between gap-4 pb-4 mb-5 border-b border-[#27272a]">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-zinc-100 flex items-center gap-2">
-                    <Star className="w-5 h-5 text-amber-400 fill-amber-400 shrink-0" />
-                    Minha Bancada (Procedimentos & Produtos do Veículo do Dia)
-                  </h2>
-                  <p className="text-sm text-zinc-400 mt-0.5">
-                    Toque na estrela nos cards ou carregue um Combo pronto para separar os produtos Vonixx que serão utilizados hoje.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={onToggleOnlyFavorites}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      onlyFavorites
-                        ? 'bg-amber-500 text-zinc-950'
-                        : 'bg-[#09090b] border border-[#27272a] text-zinc-200 hover:border-zinc-600'
-                    }`}
-                  >
-                    <Filter className="w-3.5 h-3.5" />
-                    {onlyFavorites ? 'Mostrando Apenas Minha Bancada' : 'Filtrar Apenas Minha Bancada'}
-                  </button>
-
-                  {favoriteIds.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={onClearFavorites}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#09090b] border border-[#27272a] text-zinc-300 hover:text-red-400 hover:border-red-500/40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Limpar Bancada
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectTool(null)}
-                    aria-label="Fechar Minha Bancada"
-                    className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-
-              {favoriteIds.length === 0 ? (
-                <div className="p-8 rounded-xl bg-[#09090b] border border-[#27272a] text-center">
-                  <p className="text-base font-bold text-zinc-200">
-                    Sua bancada do dia ainda está vazia
-                  </p>
-                  <p className="text-xs text-zinc-400 max-w-md mx-auto mt-1">
-                    Clique na estrela (&ldquo;Na Bancada&rdquo;) em qualquer card abaixo ou use o Simulador de Combos para carregar um pacote completo.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                  <div className="lg:col-span-5 space-y-2.5">
-                    <h3 className="text-xs font-semibold text-zinc-400">
-                      Etapas Selecionadas ({workbenchSummary.selectedProcedures.length})
-                    </h3>
-                    {workbenchSummary.selectedProcedures.map((proc) => {
-                      const level = cardSoilLevels[proc.id] ?? 'light';
-                      return (
-                        <div
-                          key={proc.id}
-                          className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#09090b] border border-[#27272a]"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-sm font-bold text-zinc-100 truncate">
-                              0{proc.number}. {proc.title}
-                            </div>
-                            <div className="text-xs text-zinc-400 mt-0.5">
-                              Modo ativo:{' '}
-                              <span
-                                className={
-                                  level === 'heavy'
-                                    ? 'text-red-400 font-medium'
-                                    : 'text-emerald-400 font-medium'
-                                }
-                              >
-                                {level === 'heavy'
-                                  ? '🔴 Muito Sujo (Pesada)'
-                                  : '🟢 Pouco Sujo (Manutenção)'}
-                              </span>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => onToggleFavorite(proc.id)}
-                            aria-label={`Remover ${proc.title} da bancada`}
-                            className="p-1.5 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="lg:col-span-7 space-y-4">
-                    <div>
-                      <h3 className="text-xs font-semibold text-zinc-400 mb-2 flex items-center gap-1.5">
-                        <Droplets className="w-3.5 h-3.5 text-blue-400" />
-                        Produtos Vonixx para Separar ({workbenchSummary.uniqueProducts.length})
-                      </h3>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {workbenchSummary.uniqueProducts.map((prod) => (
-                          <div
-                            key={prod.name}
-                            className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#09090b] border border-[#27272a]"
-                          >
-                            <VonixxBottleMockup product={prod} size="sm" />
-                            <div className="min-w-0 flex-1">
-                              <div className="text-xs font-bold text-zinc-100 truncate">
-                                {prod.name}
-                              </div>
-                              <div className="text-[11px] text-zinc-400 truncate">
-                                {prod.phLabel}
-                              </div>
-                              <div className="text-[11px] font-mono text-amber-400 tabular-nums">
-                                {prod.dilution}
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <h3 className="text-xs font-semibold text-zinc-400 mb-2 flex items-center gap-1.5">
-                        <Wrench className="w-3.5 h-3.5 text-amber-400" />
-                        Equipamentos Necessários ({workbenchSummary.uniqueEquipments.length})
-                      </h3>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {workbenchSummary.uniqueEquipments.map((eq) => (
-                          <div
-                            key={eq.id}
-                            className="flex items-center gap-2.5 p-2 rounded-lg bg-[#09090b] border border-[#27272a]"
-                          >
-                            <EquipmentThumbnail equipment={eq} size="sm" />
-                            <span className="text-xs font-semibold text-zinc-200 leading-tight">
-                              {eq.name}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+          {/* TÉCNICAS & MACETES PRO (Substitui Minha Bancada) */}
+          {activeTool === 'pro-techniques' && (
+            <ProTechniquesTool
+              onClose={() => onSelectTool(null)}
+              onJumpToProcedure={onJumpToProcedure}
+              workshopMode={workshopMode}
+            />
           )}
         </div>
       )}

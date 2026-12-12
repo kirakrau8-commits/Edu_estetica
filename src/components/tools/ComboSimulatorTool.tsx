@@ -38,7 +38,7 @@ export const ComboSimulatorTool: React.FC<ComboSimulatorToolProps> = ({
             Simulador de Combos de Lavagem
           </h2>
           <p className="text-sm text-zinc-400 mt-0.5">
-            Separe o processo ideal por nível de serviço (Simples, Detalhada com Motor ou Higienização Interna) e carregue direto na Minha Bancada.
+            Separe o processo ideal por nível de serviço (Simples, Detalhada com Motor ou Higienização Interna) e marque os protocolos nos Favoritos.
           </p>
         </div>
         <button
@@ -142,12 +142,12 @@ export const ComboSimulatorTool: React.FC<ComboSimulatorToolProps> = ({
               {appliedToast ? (
                 <>
                   <Check className="w-4 h-4" />
-                  <span>Combo Carregado na Bancada!</span>
+                  <span>Protocolos do Combo Marcados!</span>
                 </>
               ) : (
                 <>
                   <Star className="w-4 h-4 fill-zinc-950" />
-                  <span>Carregar Combo na Minha Bancada</span>
+                  <span>Marcar Protocolos nos Favoritos</span>
                 </>
               )}
             </button>

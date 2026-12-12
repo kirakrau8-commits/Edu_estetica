@@ -5,6 +5,8 @@ import {
   GlossaryCategory,
   GlossaryTerm,
   InspectionMeta,
+  ProTechniqueCategory,
+  ProTechniqueItem,
   QuizQuestion,
   StainDiagnosisItem,
   StockStatus,
@@ -250,3 +252,34 @@ export function buildInspectionReportText(
 
   return lines.join('\n');
 }
+
+/**
+ * Filters pro detailing techniques by category and accent-insensitive search query.
+ */
+export function filterProTechniques(
+  techniques: ProTechniqueItem[],
+  options: { query: string; category: ProTechniqueCategory }
+): ProTechniqueItem[] {
+  const norm = normalizeSearchText(options.query);
+  const tokens = norm ? norm.split(/\s+/).filter(Boolean) : [];
+
+  return techniques.filter((item) => {
+    if (options.category !== 'Todos' && item.category !== options.category) {
+      return false;
+    }
+    if (tokens.length === 0) return true;
+    const fields = [
+      item.title,
+      item.category,
+      item.heroProduct,
+      item.secondaryProduct ?? '',
+      item.secretHook,
+      item.whyItWorks,
+      ...item.keywords,
+    ];
+    return tokens.every((token) =>
+      fields.some((f) => normalizeSearchText(f).includes(token))
+    );
+  });
+}
+

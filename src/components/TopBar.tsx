@@ -6,17 +6,19 @@ export type ActiveToolTab =
   | 'wash-order'
   | 'safety-timer'
   | 'calculator'
-  | 'workbench'
+  | 'pro-techniques'
   | 'stain-finder'
   | 'combo-simulator'
   | 'protection-selector'
   | 'surface-matrix'
   | 'products'
+  | 'pro-catalog'
   | 'inventory'
   | 'tools-guide'
   | 'epi-safety'
   | 'glossary'
   | 'quiz'
+  | 'real-gallery'
   | null;
 
 interface TopBarProps {

@@ -1,8 +1,17 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VONIXX_PRODUCTS_CATALOG } from '../data/vonixxDatabase';
 import {
+  VONIXX_PRODUCTS_CATALOG,
+  EQUIPMENT_CATALOG,
+  PROCEDURES_DATABASE,
+} from '../data/vonixxDatabase';
+import {
+  CAR_MAP_ZONES,
   GLOSSARY_TERMS,
+  PRO_TECHNIQUES_LIST,
+  PROTECTION_OPTIONS,
   QUIZ_QUESTIONS,
   STAIN_DIAGNOSIS_LIST,
   WASH_COMBOS,
@@ -13,10 +22,15 @@ import {
   calculateComboEstimate,
   evaluateQuiz,
   filterGlossaryTerms,
+  filterProTechniques,
   filterStainDiagnoses,
   formatTimerSeconds,
   resolveCarZoneFromCoords,
 } from './workshopLogic';
+import {
+  SCENE_3D_PERF_CONFIG,
+  computeEffectivePixelRatio,
+} from './scene3dConfig';
 
 test('formatTimerSeconds formats zero-padded MM:SS safely', () => {
   assert.equal(formatTimerSeconds(0), '00:00');
@@ -116,4 +130,83 @@ test('resolveCarZoneFromCoords and buildInspectionReportText produce structured 
   assert.ok(report.includes('Honda Civic'));
   assert.ok(report.includes('ABC1D23'));
   assert.ok(report.includes('#1 [Risco / Arranhão] Capô / Para-choque Dianteiro — Obs: Risco fundo de 5cm'));
+});
+
+test('all product, equipment, stain, and protection imagePaths exist on disk with valid headers', () => {
+  const allPaths = new Set<string>([
+    ...VONIXX_PRODUCTS_CATALOG.map((p) => p.imagePath),
+    ...EQUIPMENT_CATALOG.map((e) => e.imagePath),
+    ...STAIN_DIAGNOSIS_LIST.map((s) => s.imagePath),
+    ...PROTECTION_OPTIONS.map((p) => p.imagePath),
+    ...PRO_TECHNIQUES_LIST.map((t) => t.imagePath),
+  ]);
+
+  for (const relPath of allPaths) {
+    assert.ok(relPath.startsWith('/imagens/'), `Expected /imagens/ public path, got: ${relPath}`);
+    const full = path.join(process.cwd(), 'public', relPath.replace(/^\//, ''));
+    assert.ok(fs.existsSync(full), `Missing asset on disk: ${relPath}`);
+    const buf = fs.readFileSync(full);
+    const hex = buf.slice(0, 4).toString('hex');
+    const isPng = hex === '89504e47';
+    const isJpg = hex.startsWith('ffd8ff');
+    const isWebp = buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP';
+    assert.ok(isPng || isJpg || isWebp, `Invalid binary image format: ${relPath}`);
+  }
+});
+
+test('all CAR_MAP_ZONES, STAIN_DIAGNOSIS_LIST, and WASH_COMBOS procedure references match PROCEDURES_DATABASE', () => {
+  const validIds = new Set(PROCEDURES_DATABASE.map((p) => p.id));
+
+  for (const zone of CAR_MAP_ZONES) {
+    assert.ok(validIds.has(zone.procedureId), `Invalid zone procedureId: ${zone.procedureId}`);
+    assert.equal(zone.pos3d.length, 3);
+    assert.equal(zone.cameraPos3d.length, 3);
+  }
+  for (const stain of STAIN_DIAGNOSIS_LIST) {
+    assert.ok(validIds.has(stain.relatedProcedureId), `Invalid stain relatedProcedureId: ${stain.relatedProcedureId}`);
+  }
+  for (const combo of WASH_COMBOS) {
+    for (const pid of combo.procedureIds) {
+      assert.ok(validIds.has(pid), `Invalid combo procedureId: ${pid}`);
+    }
+  }
+});
+
+test('3D sports coupe performance budget enforces shadows off, DPR <= 1.5, 2 lights, damping 0.08, and autoRotate off', () => {
+  assert.equal(SCENE_3D_PERF_CONFIG.shadowsEnabled, false);
+  assert.equal(SCENE_3D_PERF_CONFIG.usesEnvironmentMap, false);
+  assert.equal(SCENE_3D_PERF_CONFIG.lightCount, 2);
+  assert.equal(SCENE_3D_PERF_CONFIG.maxPixelRatio, 1.5);
+  assert.equal(SCENE_3D_PERF_CONFIG.orbitControls.enableDamping, true);
+  assert.equal(SCENE_3D_PERF_CONFIG.orbitControls.dampingFactor, 0.08);
+  assert.equal(SCENE_3D_PERF_CONFIG.orbitControls.autoRotate, false);
+
+  assert.equal(computeEffectivePixelRatio(3, false), 1.5);
+  assert.equal(computeEffectivePixelRatio(2, false), 1.5);
+  assert.equal(computeEffectivePixelRatio(1.25, false), 1.25);
+  assert.equal(computeEffectivePixelRatio(0.5, false), 1);
+  assert.equal(computeEffectivePixelRatio(2, true), 1);
+});
+
+test('PRO_TECHNIQUES_LIST links valid procedures and filterProTechniques finds V-Cut acid rain trick and category filters', () => {
+  assert.ok(PRO_TECHNIQUES_LIST.length >= 10);
+  const validIds = new Set(PROCEDURES_DATABASE.map((p) => p.id));
+  for (const tech of PRO_TECHNIQUES_LIST) {
+    assert.ok(validIds.has(tech.relatedProcedureId), `Invalid technique procedureId: ${tech.relatedProcedureId}`);
+    assert.ok(tech.steps.length >= 3);
+  }
+
+  const vcutGlass = filterProTechniques(PRO_TECHNIQUES_LIST, {
+    query: 'v-cut chuva acida',
+    category: 'Todos',
+  });
+  assert.equal(vcutGlass.length, 1);
+  assert.equal(vcutGlass[0].id, 'tech-vcut-chuva-acida');
+
+  const glassCategory = filterProTechniques(PRO_TECHNIQUES_LIST, {
+    query: '',
+    category: 'Vidros',
+  });
+  assert.ok(glassCategory.length >= 2);
+  assert.ok(glassCategory.every((t) => t.category === 'Vidros'));
 });

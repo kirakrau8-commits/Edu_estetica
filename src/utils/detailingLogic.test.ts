@@ -44,7 +44,7 @@ test('filterProcedures filters by area and symptom keywords with accent insensit
     onlyFavorites: false,
     favoriteIds: [],
   });
-  assert.equal(all.length, 9);
+  assert.equal(all.length, 10);
 
   // Search by symptom "chuva ácida" or "chuva acida"
   const acidRain = filterProcedures(PROCEDURES_DATABASE, {
@@ -123,8 +123,8 @@ test('buildWorkbenchSummary consolidates unique products and equipments across f
   assert.ok(productNames.includes('Prizm'));
 });
 
-test('filterProductsCatalog returns all 28 products and filters by function, surface, or pH', () => {
-  assert.equal(VONIXX_PRODUCTS_CATALOG.length, 28);
+test('filterProductsCatalog returns all 32 products and filters by function, surface, or pH', () => {
+  assert.equal(VONIXX_PRODUCTS_CATALOG.length, 32);
   assert.ok(VONIXX_PRODUCTS_CATALOG.every((p) => p.quickAction.length > 10 && p.whereToUse.length > 3));
 
   const plastics = filterProductsCatalog(VONIXX_PRODUCTS_CATALOG, {
@@ -194,6 +194,8 @@ test('filterProcedures returns only the exact subject procedure without cross-ca
     ['lataria', 'lataria-lavagem'],
     ['mofo', 'sos-manchas-problemas'],
     ['cigarro', 'vapor-e-extratora'],
+    ['escapamento', 'chassi-por-baixo'],
+    ['por baixo', 'chassi-por-baixo'],
   ];
 
   for (const [query, expectedId] of cases) {

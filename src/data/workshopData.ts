@@ -7,8 +7,10 @@ export interface CarMapZone {
   shortLabel: string;
   procedureId: string;
   defaultSoilLevel: SoilLevel;
-  x: number; // percentage 0..100 on top-down car schematic
-  y: number; // percentage 0..100
+  x: number; // percentage 0..100 fallback
+  y: number; // percentage 0..100 fallback
+  pos3d: [number, number, number]; // 3D world position on sports coupe
+  cameraPos3d: [number, number, number]; // Ideal studio camera angle when focused
   careSummary: string;
   keyWarning: string;
 }
@@ -16,23 +18,27 @@ export interface CarMapZone {
 export const CAR_MAP_ZONES: CarMapZone[] = [
   {
     id: 'motor',
-    label: 'Cofre do Motor',
+    label: 'Capô e Cofre do Motor',
     shortLabel: 'Motor',
-    procedureId: 'motor',
+    procedureId: 'motor-detalhamento',
     defaultSoilLevel: 'light',
     x: 50,
     y: 17,
+    pos3d: [0, 0.9, 1.56],
+    cameraPos3d: [3.35, 1.85, 4.35],
     careSummary: 'Desengraxe seguro com Vexus ou Moto-V e proteção térmica com Verniz de Motor.',
     keyWarning: 'Trabalhe SEMPRE com motor frio e isole alternador, bateria e módulo eletrônico.',
   },
   {
     id: 'rodas-frente',
     label: 'Rodas, Pneus e Caixa de Roda',
-    shortLabel: 'Rodas',
-    procedureId: 'rodas-chassi',
+    shortLabel: 'Caixa de Roda / Rodas',
+    procedureId: 'rodas-caixa-chassi',
     defaultSoilLevel: 'heavy',
     x: 16,
     y: 25,
+    pos3d: [1.08, 0.42, 1.36],
+    cameraPos3d: [4.2, 1.35, 3.15],
     careSummary: 'Limpeza de fuligem ferrosa com Izer, pneus com Delet e caixas com Vexus ou Impact.',
     keyWarning: 'Nunca deixe Izer ou Removex secarem no sol ou em rodas diamantadas sem verniz.',
   },
@@ -40,10 +46,12 @@ export const CAR_MAP_ZONES: CarMapZone[] = [
     id: 'vidros',
     label: 'Para-brisa e Vidros',
     shortLabel: 'Vidros',
-    procedureId: 'vidros',
+    procedureId: 'vidros-chuva-acida',
     defaultSoilLevel: 'heavy',
     x: 50,
     y: 34,
+    pos3d: [0, 1.2, 0.72],
+    cameraPos3d: [3.4, 2.15, 3.6],
     careSummary: 'Limpeza cristalina com Glazy e remoção de chuva ácida mineral com Prizm.',
     keyWarning: 'Prizm NUNCA pode ser aplicado em retrovisores, sob o sol ou secar no vidro (máx. 40s).',
   },
@@ -51,10 +59,12 @@ export const CAR_MAP_ZONES: CarMapZone[] = [
     id: 'lataria',
     label: 'Lataria e Pintura',
     shortLabel: 'Lataria',
-    procedureId: 'lataria',
+    procedureId: 'lataria-lavagem',
     defaultSoilLevel: 'light',
     x: 84,
     y: 44,
+    pos3d: [0.98, 0.7, -0.05],
+    cameraPos3d: [4.8, 1.65, 2.25],
     careSummary: 'Pré-lavagem com V-Mol e esfregação super lubrificada com V-Floc (2 baldes).',
     keyWarning: 'Nunca esfregue barro seco direto na pintura para não criar microrriscos (swirls).',
   },
@@ -62,10 +72,12 @@ export const CAR_MAP_ZONES: CarMapZone[] = [
     id: 'interior-painel',
     label: 'Painel, Portas e Ar-Condicionado',
     shortLabel: 'Interior',
-    procedureId: 'interior-ar',
+    procedureId: 'interior-plasticos-ar',
     defaultSoilLevel: 'light',
     x: 36,
     y: 48,
+    pos3d: [-0.88, 1.06, 0.2],
+    cameraPos3d: [-4.1, 1.95, 2.9],
     careSummary: 'Bactericida Sintra Fast/Pro para limpeza segura e Intense para acabamento acetinado.',
     keyWarning: 'Borrife sempre na microfibra ou pincel perto de telas multimídia e comandos elétricos.',
   },
@@ -73,10 +85,12 @@ export const CAR_MAP_ZONES: CarMapZone[] = [
     id: 'bancos-couro',
     label: 'Bancos de Couro',
     shortLabel: 'Bancos',
-    procedureId: 'bancos-couro',
+    procedureId: 'bancos-de-couro',
     defaultSoilLevel: 'light',
     x: 64,
     y: 54,
+    pos3d: [0.76, 1.05, -0.58],
+    cameraPos3d: [4.1, 2.05, -2.5],
     careSummary: 'Limpeza de oleosidade com Higicouro e hidratação fosca com Hidracouro.',
     keyWarning: 'Nunca use APC forte ou escova dura no couro — resseca e arranca a tinta original.',
   },
@@ -84,10 +98,12 @@ export const CAR_MAP_ZONES: CarMapZone[] = [
     id: 'teto-estofado',
     label: 'Teto e Estofados (Extratora)',
     shortLabel: 'Teto',
-    procedureId: 'vapor-extratora',
+    procedureId: 'vapor-e-extratora',
     defaultSoilLevel: 'light',
     x: 50,
     y: 66,
+    pos3d: [0, 1.44, -0.25],
+    cameraPos3d: [3.6, 2.95, 2.2],
     careSummary: 'Teto a seco/úmido com Sintra; bancos de tecido com Extractus + Bactran na extratora.',
     keyWarning: 'Jamais encharque o forro de teto ou use shampoo espumante comum na extratora.',
   },
@@ -99,8 +115,23 @@ export const CAR_MAP_ZONES: CarMapZone[] = [
     defaultSoilLevel: 'light',
     x: 50,
     y: 84,
-    careSummary: 'Selagem hidrofóbica com Blend Spray/Pasta, Native, Spell ou vitrificadores SiO2.',
+    pos3d: [0, 0.96, -1.96],
+    cameraPos3d: [-3.4, 1.85, -4.15],
+    careSummary: 'Selagem hidrofóbica com Blend Spray/Pasta, Native, Spell, Sinergy Paint ou V-Paint.',
     keyWarning: 'Aplique na sombra com a lataria fria para evitar manchas de secagem rápida.',
+  },
+  {
+    id: 'chassi-por-baixo',
+    label: 'Lavagem por Baixo (Chassi e Escapamento)',
+    shortLabel: 'Por Baixo / Chassi',
+    procedureId: 'chassi-por-baixo',
+    defaultSoilLevel: 'heavy',
+    x: 82,
+    y: 80,
+    pos3d: [0.68, 0.16, -1.78],
+    cameraPos3d: [3.15, 0.72, -3.95],
+    careSummary: 'Desengraxe de chassi, suspensão, cárter e escapamento com V-Mol, Removex, Moto-V, Izer e proteção com Verniz de Motor.',
+    keyWarning: 'Faça SEMPRE com escapamento e motor 100% frios, use óculos/luvas e nunca aplique Verniz de Motor no escapamento ou freios.',
   },
 ];
 
@@ -226,10 +257,10 @@ export const STAIN_DIAGNOSIS_LIST: StainDiagnosisItem[] = [
     secondaryProduct: 'Glazy (finalização)',
     phLabel: '🔴 pH Ácido',
     dilution: 'Pronto uso',
-    imagePath: '/imagens/prizm.png',
+    imagePath: '/imagens/prizm.webp',
     quickSolution: 'Com o vidro frio e na sombra, aplique Prizm em área de 40x40cm com aplicador de espuma por até 40s e enxágue com água abundante.',
     avoidNote: 'NUNCA aplique em retrovisores, vidros quentes ou deixe secar no para-brisa.',
-    relatedProcedureId: 'vidros',
+    relatedProcedureId: 'vidros-chuva-acida',
     recommendedSoil: 'heavy',
   },
   {
@@ -241,10 +272,10 @@ export const STAIN_DIAGNOSIS_LIST: StainDiagnosisItem[] = [
     secondaryProduct: 'V-Floc (lavagem pós-remoção)',
     phLabel: '🟢 pH Neutro (Solvente)',
     dilution: 'Pronto uso',
-    imagePath: '/imagens/strike.png',
+    imagePath: '/imagens/strike.webp',
     quickSolution: 'Pulverize Strike sobre o piche ou cola seca, aguarde 1 minuto e remova suavemente com microfibra limpa. Lave o local em seguida.',
     avoidNote: 'Não esfregue com força para não arrastar areia presa no piche e riscar o verniz.',
-    relatedProcedureId: 'sos-manchas',
+    relatedProcedureId: 'sos-manchas-problemas',
     recommendedSoil: 'light',
   },
   {
@@ -259,7 +290,7 @@ export const STAIN_DIAGNOSIS_LIST: StainDiagnosisItem[] = [
     imagePath: '/imagens/delet.png',
     quickSolution: 'Pulverize Delet no pneu seco, aguarde 40–60s até a espuma sair marrom, esfregue com escova de cerdas duras e enxágue bem.',
     avoidNote: 'Evite escorrer Delet em rodas diamantadas sem verniz ou peças aquecidas.',
-    relatedProcedureId: 'rodas-chassi',
+    relatedProcedureId: 'rodas-caixa-chassi',
     recommendedSoil: 'heavy',
   },
   {
@@ -271,10 +302,10 @@ export const STAIN_DIAGNOSIS_LIST: StainDiagnosisItem[] = [
     secondaryProduct: 'Hidracouro (hidratação)',
     phLabel: '🟢 pH Neutro',
     dilution: 'Pronto uso',
-    imagePath: '/imagens/higicouro.png',
+    imagePath: '/imagens/higicouro.webp',
     quickSolution: 'Borrife Higicouro no banco ou na escova de crina de cavalo, esfregue suavemente em círculos, remova o excesso com microfibra e hidrate com Hidracouro.',
     avoidNote: 'Nunca use escova de cerdas duras ou desengraxante alcalino forte no couro.',
-    relatedProcedureId: 'bancos-couro',
+    relatedProcedureId: 'bancos-de-couro',
     recommendedSoil: 'light',
   },
   {
@@ -286,10 +317,10 @@ export const STAIN_DIAGNOSIS_LIST: StainDiagnosisItem[] = [
     secondaryProduct: 'Vexus (limpeza geral)',
     phLabel: '🟢 pH Neutro (Ferroso)',
     dilution: 'Pronto uso',
-    imagePath: '/imagens/izer.png',
+    imagePath: '/imagens/izer.webp',
     quickSolution: 'Pulverize Izer na roda fria e seca, aguarde 1–2 minutos até reagir e ficar roxo, agite com pincel macio e enxágue abundantemente.',
     avoidNote: 'Jamais deixe Izer secar sob o sol ou sobre pinças quentes.',
-    relatedProcedureId: 'rodas-chassi',
+    relatedProcedureId: 'rodas-caixa-chassi',
     recommendedSoil: 'heavy',
   },
   {
@@ -298,13 +329,13 @@ export const STAIN_DIAGNOSIS_LIST: StainDiagnosisItem[] = [
     area: 'Estofados / SOS Manchas',
     keywords: ['mofo', 'fungo', 'vomito', 'leite', 'cheiro ruim', 'bactran', 'odor'],
     primaryProduct: 'Bactran',
-    secondaryProduct: 'Extractus + Sanitize',
+    secondaryProduct: 'Extractus + Sanitizante',
     phLabel: '🔵 pH Alcalino (Bactericida)',
     dilution: '1:5 a 1:10',
     imagePath: '/imagens/bactran.png',
-    quickSolution: 'Aplique Bactran diluído, escove com cerdas macias para neutralizar bactérias/fungos, faça extração com Extractus e finalize o ambiente com Sanitize.',
+    quickSolution: 'Aplique Bactran diluído, escove com cerdas macias para neutralizar bactérias/fungos, faça extração com Extractus e finalize o ambiente com Sanitizante.',
     avoidNote: 'Não mascare odores apenas com perfume antes de eliminar a fonte biológica.',
-    relatedProcedureId: 'sos-manchas',
+    relatedProcedureId: 'sos-manchas-problemas',
     recommendedSoil: 'heavy',
   },
   {
@@ -312,14 +343,14 @@ export const STAIN_DIAGNOSIS_LIST: StainDiagnosisItem[] = [
     symptom: 'Odor forte de cigarro no teto, dutos de ar e bancos',
     area: 'Interior & Ar',
     keywords: ['cigarro', 'fumaça', 'ar condicionado', 'cheiro', 'sanitize', 'sintra'],
-    primaryProduct: 'Sanitize',
+    primaryProduct: 'Sanitizante Finalizador',
     secondaryProduct: 'Sintra Pro (superfícies)',
-    phLabel: '⚪ Higienizador de Ar',
-    dilution: 'Pronto uso (aerosol)',
+    phLabel: '⚪ Higienizador de Ar / Tecidos',
+    dilution: '1:10 ou Pronto uso',
     imagePath: '/imagens/sanitize.png',
-    quickSolution: 'Limpe painel, vidros e teto com Sintra Pro (pano úmido), ligue o ar em recirculação máxima e acione o Sanitize no assoalho por 10 min.',
+    quickSolution: 'Limpe painel, vidros e teto com Sintra Pro (pano úmido) e pulverize o Sanitizante Finalizador nos tecidos e dutos para eliminar bactérias e odor de cigarro.',
     avoidNote: 'Troque o filtro de cabine antes de sanitizar para evitar retorno do odor.',
-    relatedProcedureId: 'interior-ar',
+    relatedProcedureId: 'interior-plasticos-ar',
     recommendedSoil: 'heavy',
   },
   {
@@ -334,7 +365,7 @@ export const STAIN_DIAGNOSIS_LIST: StainDiagnosisItem[] = [
     imagePath: '/imagens/extractus.png',
     quickSolution: 'Pulverize Extractus sobre o tecido, agite com escova macia/rotativa e faça a extração enxaguando apenas com água limpa no tanque da extratora.',
     avoidNote: 'Nunca coloque shampoo espumante comum dentro da extratora.',
-    relatedProcedureId: 'vapor-extratora',
+    relatedProcedureId: 'vapor-e-extratora',
     recommendedSoil: 'heavy',
   },
   {
@@ -346,10 +377,10 @@ export const STAIN_DIAGNOSIS_LIST: StainDiagnosisItem[] = [
     secondaryProduct: 'Impact (barro/graxa extrema)',
     phLabel: '🔵 pH Alcalino',
     dilution: '1:10 a 1:50',
-    imagePath: '/imagens/v-mol.png',
+    imagePath: '/imagens/v-mol.webp',
     quickSolution: 'Bata V-Mol na Snow Foam sobre o carro seco e frio, aguarde 2–3 minutos para amolecer insetos e barro, enxágue bem e só então esfregue com V-Floc.',
     avoidNote: 'Nunca passe luva de microfibra antes do enxágue de pré-lavagem.',
-    relatedProcedureId: 'lataria',
+    relatedProcedureId: 'lataria-lavagem',
     recommendedSoil: 'heavy',
   },
   {
@@ -364,7 +395,7 @@ export const STAIN_DIAGNOSIS_LIST: StainDiagnosisItem[] = [
     imagePath: '/imagens/sintra-pro.png',
     quickSolution: 'Borrife Sintra na microfibra limpa (ou pulverização ultra fina), passe suavemente em um único sentido e seque com pano seco logo atrás.',
     avoidNote: 'NUNCA encharque o forro do teto nem use jato da extratora — a cola solta e o teto cai.',
-    relatedProcedureId: 'vapor-extratora',
+    relatedProcedureId: 'vapor-e-extratora',
     recommendedSoil: 'light',
   },
   {
@@ -379,7 +410,7 @@ export const STAIN_DIAGNOSIS_LIST: StainDiagnosisItem[] = [
     imagePath: '/imagens/moto-v.png',
     quickSolution: 'Com motor frio e módulos isolados, aplique Moto-V, agite com pincéis de cerdas médias/longas, enxágue com névoa suave, seque e proteja com Verniz de Motor.',
     avoidNote: 'Jamais direcione jato forte de alta pressão no alternador, chicotes ou módulos.',
-    relatedProcedureId: 'motor',
+    relatedProcedureId: 'motor-detalhamento',
     recommendedSoil: 'heavy',
   },
 ];
@@ -591,7 +622,7 @@ export const PROTECTION_OPTIONS: ProtectionOption[] = [
     hydrophobicityScore: 88,
     easeOfUseScore: 94,
     cureTime: 'Toque imediato / cura total 4h',
-    imagePath: '/imagens/blend-spray.png',
+    imagePath: '/imagens/blend-spray-wax.png',
     bestFor: 'Equilíbrio perfeito entre brilho quente, toque aveludado e facilidade de aplicação.',
     maintenanceTip: 'Também atua como manutenção periódica de vitrificadores.',
   },
@@ -612,22 +643,22 @@ export const PROTECTION_OPTIONS: ProtectionOption[] = [
   },
   {
     id: 'synergy-paint',
-    name: 'Synergy Paint (Spray Coating)',
+    name: 'Sinergy Paint (Spray Coating)',
     category: 'Selante',
-    baseChemistry: 'Carbosiloxano + SiO2 (Tecnologia Carbosil)',
+    baseChemistry: 'Carbosiloxy + SiO2 (Nanotecnologia)',
     durabilityLabel: 'Até 12 meses',
     durabilityMonths: 12,
     glossScore: 94,
     hydrophobicityScore: 95,
     easeOfUseScore: 86,
     cureTime: 'Cura parcial 1h / total 24h',
-    imagePath: '/imagens/blend-spray.png',
+    imagePath: '/imagens/synergy-paint.png',
     bestFor: 'Proteção semi-cerâmica em spray com altíssima repelência e resistência química.',
-    maintenanceTip: 'Descontaminar e descontaminar com IPA antes de aplicar para máxima ancoragem.',
+    maintenanceTip: 'Descontaminar e limpar com IPA antes de aplicar para máxima ancoragem.',
   },
   {
     id: 'v-paint',
-    name: 'V-Paint (Vitrificador 9H)',
+    name: 'V-Paint (Vitrificador SiO2)',
     category: 'Vitrificador',
     baseChemistry: 'Revestimento Cerâmico SiO2 Puro',
     durabilityLabel: 'Até 3 anos',
@@ -636,7 +667,7 @@ export const PROTECTION_OPTIONS: ProtectionOption[] = [
     hydrophobicityScore: 99,
     easeOfUseScore: 55,
     cureTime: 'Cura parcial 6h / total 72h',
-    imagePath: '/imagens/verniz-motor.png',
+    imagePath: '/imagens/v-paint.png',
     bestFor: 'Blindagem estética definitiva contra UV, seiva, fezes de pássaros e lavagens.',
     maintenanceTip: 'Exige descontaminação completa, polimento prévio e ambiente controlado sem poeira.',
   },
@@ -665,7 +696,7 @@ export const WASH_COMBOS: WashComboTier[] = [
     baseMinutes: 55,
     suvMultiplier: 1.25,
     soilPreset: 'light',
-    procedureIds: ['rodas-chassi', 'lataria', 'vidros', 'protecao-brilho'],
+    procedureIds: ['rodas-caixa-chassi', 'lataria-lavagem', 'vidros-chuva-acida', 'protecao-brilho'],
     includedSteps: [
       'Limpeza leve das rodas e pneus com Vexus',
       'Pré-lavagem e esfregação 2 baldes com V-Floc (pH neutro)',
@@ -684,7 +715,7 @@ export const WASH_COMBOS: WashComboTier[] = [
     baseMinutes: 165,
     suvMultiplier: 1.3,
     soilPreset: 'heavy',
-    procedureIds: ['motor', 'rodas-chassi', 'lataria', 'vidros', 'protecao-brilho', 'sos-manchas'],
+    procedureIds: ['motor-detalhamento', 'rodas-caixa-chassi', 'lataria-lavagem', 'vidros-chuva-acida', 'protecao-brilho', 'sos-manchas-problemas'],
     includedSteps: [
       'Isolamento elétrico e limpeza técnica do motor (Moto-V + Verniz de Motor)',
       'Limpeza pesada de caixa de roda (Impact), pneus (Delet) e fuligem ferrosa (Izer)',
@@ -704,7 +735,7 @@ export const WASH_COMBOS: WashComboTier[] = [
     baseMinutes: 210,
     suvMultiplier: 1.35,
     soilPreset: 'heavy',
-    procedureIds: ['interior-ar', 'bancos-couro', 'vapor-extratora', 'vidros'],
+    procedureIds: ['interior-plasticos-ar', 'bancos-de-couro', 'vapor-e-extratora', 'vidros-chuva-acida'],
     includedSteps: [
       'Aspiração detalhada de carpetes, trilhos de banco e porta-malas',
       'Limpeza controlada do forro de teto com Sintra Pro em microfibra úmida (sem encharcar)',
@@ -1284,3 +1315,327 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
 
 // 14. CONTROLE DE ESTOQUE
 export type StockStatus = 'cheio' | 'metade' | 'acabando';
+
+// 15. TÉCNICAS & MACETES PRO (SEGREDOS DE DETAILER COM LINHA VONIXX)
+export type ProTechniqueCategory =
+  | 'Todos'
+  | 'Vidros'
+  | 'Lataria'
+  | 'Rodas & Borrachas'
+  | 'Interior & Couro'
+  | 'Proteção & Polimento'
+  | 'Manchas & SOS';
+
+export const PRO_TECHNIQUE_CATEGORIES: ProTechniqueCategory[] = [
+  'Todos',
+  'Vidros',
+  'Lataria',
+  'Rodas & Borrachas',
+  'Interior & Couro',
+  'Proteção & Polimento',
+  'Manchas & SOS',
+];
+
+export interface ProTechniqueItem {
+  id: string;
+  title: string;
+  category: Exclude<ProTechniqueCategory, 'Todos'>;
+  level: 'Essencial' | 'Intermediário' | 'Avançado';
+  heroProduct: string;
+  secondaryProduct?: string;
+  imagePath: string;
+  dilutionOrDose: string;
+  secretHook: string;
+  whyItWorks: string;
+  steps: string[];
+  equipments: string[];
+  caution: string;
+  relatedProcedureId: string;
+  keywords: string[];
+}
+
+export const PRO_TECHNIQUES_LIST: ProTechniqueItem[] = [
+  {
+    id: 'tech-vcut-chuva-acida',
+    title: 'V-Cut para Remover Chuva Ácida em Vidros e Retrovisores',
+    category: 'Vidros',
+    level: 'Essencial',
+    heroProduct: 'V-Cut (Polidor Corte & Refino)',
+    secondaryProduct: 'Glazy / Revelax',
+    imagePath: '/imagens/v-cut.png',
+    dilutionOrDose: '3 a 4 gotas por área de 40×40 cm',
+    secretHook:
+      'O V-Cut não serve só para pintura — ele remove chuva ácida e marcas d’água de vidros e, principalmente, de espelhos retrovisores sem risco de queimar!',
+    whyItWorks:
+      'Os abrasivos micro-estruturados do V-Cut fazem remoção mecânica controlada dos depósitos minerais calcificados sobre o vidro, substituindo ácidos agressivos em áreas proibidas como espelhos retrovisores ou quando o cliente tem medo de manchar frisos.',
+    steps: [
+      'Lave e seque completamente o vidro ou espelho retrovisor na sombra (peça 100% fria).',
+      'Aplique 3 a 4 gotas de V-Cut em uma boina de feltro/espuma média (politriz) ou em um aplicador de microfibra/espuma firme (manual).',
+      'Trabalhe em movimentos cruzados firmes (horizontal e vertical) em quadrantes de 40×40 cm até o filme ficar transparente.',
+      'Remova o resíduo com microfibra limpa e finalize desengordurando com Revelax ou dando acabamento hidrofóbico com Glazy.',
+    ],
+    equipments: [
+      'Aplicador de espuma firme ou boina de feltro/espuma',
+      '2 panos de microfibra limpos (remoção e lustro)',
+    ],
+    caution:
+      'Remove chuva ácida leve/média e calcificação com segurança, mas não remove riscos fundos no vidro. Em chuva ácida extrema no para-brisa, pode usar Prizm antes (NUNCA no retrovisor) e dar o refinamento com V-Cut.',
+    relatedProcedureId: 'vidros-chuva-acida',
+    keywords: ['v-cut', 'vcut', 'chuva acida', 'vidro', 'retrovisor', 'espelho', 'marca dagua', 'polimento de vidro'],
+  },
+  {
+    id: 'tech-izer-lataria',
+    title: 'Izer na Lataria Branca ou Prata (Descontaminação Ferrosa)',
+    category: 'Lataria',
+    level: 'Essencial',
+    heroProduct: 'Izer',
+    secondaryProduct: 'V-Floc',
+    imagePath: '/imagens/izer.webp',
+    dilutionOrDose: 'Pronto Uso (pH Neutro)',
+    secretHook:
+      'O Izer não é só para rodas! Borrifado em latarias brancas, prata ou cinza, ele dissolve pontinhos alaranjados de poeira de freio sem esfregar.',
+    whyItWorks:
+      'A poeira metálica das pastilhas de freio se crava no verniz das portas e tampa traseira e oxida virando pontinhos cor de ferrugem. O Izer reage quimicamente (fica roxo) e solta o ferro sem arranhar a pintura.',
+    steps: [
+      'Faça a lavagem normal do veículo com V-Floc e deixe a lataria fria na sombra.',
+      'Pulverize Izer nas laterais inferiores, para-choque traseiro e tampa do porta-malas.',
+      'Aguarde de 2 a 3 minutos (acompanhe no cronômetro) até os pontos reagirem ficando roxos.',
+      'Enxágue abundantemente com lavadora de alta pressão antes de qualquer sinal de secagem.',
+    ],
+    equipments: [
+      'Lavadora de alta pressão',
+      'Luva nitrílica e máscara (odor forte característico)',
+    ],
+    caution:
+      'NUNCA aplique sob o sol ou com a lataria quente, e não deixe o Izer secar na pintura.',
+    relatedProcedureId: 'rodas-caixa-chassi',
+    keywords: ['izer', 'lataria branca', 'ferrugem', 'pontinhos amarelos', 'descontaminacao ferrosa', 'pintura'],
+  },
+  {
+    id: 'tech-vfloc-clay-lube',
+    title: 'V-Floc Diluído como Lubrificante de Clay Bar',
+    category: 'Lataria',
+    level: 'Essencial',
+    heroProduct: 'V-Floc',
+    imagePath: '/imagens/v-floc.webp',
+    dilutionOrDose: '1:25 (40 ml de V-Floc para 1 L de água)',
+    secretHook:
+      'Em vez de gastar caro com lubrificante pronto, o V-Floc diluído 1:25 vira um lubrificante ultra deslizante para descontaminação com Clay Bar.',
+    whyItWorks:
+      'O V-Floc possui altíssimo poder de lubrificação com pH neutro, criando um filme escorregadio que impede a barra descontaminadora de grudar e gerar micro-riscos (marring) no verniz.',
+    steps: [
+      'Misture 40 ml de V-Floc em um borrifador de 1 litro com água limpa (1:25).',
+      'Com o carro recém-lavado e ainda molhado na sombra, borrife generosamente sobre uma peça de cada vez.',
+      'Deslize a Clay Bar sem fazer força, em movimentos retos, até sentir a pintura lisa como vidro.',
+      'Enxágue completamente a peça e seque com toalha de microfibra antes de encerar ou polir.',
+    ],
+    equipments: [
+      'Borrifador spray de 500 ml ou 1 L',
+      'Barra descontaminadora (Clay Bar)',
+      'Toalha de secagem',
+    ],
+    caution:
+      'Dobre a Clay Bar sempre que sujar. Se a Clay Bar cair no chão, jogue fora imediatamente — um único grão de areia risca o carro inteiro.',
+    relatedProcedureId: 'lataria-lavagem',
+    keywords: ['v-floc', 'vfloc', 'clay bar', 'lubrificante', 'descontaminacao', 'pintura aspera', 'nevoa de tinta'],
+  },
+  {
+    id: 'tech-strike-cola-insulfilm',
+    title: 'Strike para Cola de Insulfilm, Adesivos e Seiva de Árvore',
+    category: 'Manchas & SOS',
+    level: 'Essencial',
+    heroProduct: 'Strike',
+    secondaryProduct: 'Glazy / V-Floc',
+    imagePath: '/imagens/strike.webp',
+    dilutionOrDose: 'Pronto Uso (tempo de ação: 1 min)',
+    secretHook:
+      'Tirou insulfilm velho ou adesivo de concessionária e ficou aquela cola grudenta? O Strike derrete sem lâmina e sem riscar o vidro ou verniz.',
+    whyItWorks:
+      'Solvente cítrico balanceado e seguro para verniz automotivo que quebra instantaneamente a aderência de colas, piche de asfalto e resinas vegetais.',
+    steps: [
+      'Borrife Strike diretamente sobre o piche, resina ou cola de adesivo/insulfilm.',
+      'Aguarde cerca de 1 minuto sem esfregar — deixe a química amolecer o resíduo.',
+      'Passe uma microfibra limpa em movimentos suaves para puxar a cola derretida.',
+      'Neutralize a área lavando com V-Floc (na lataria) ou Glazy (nos vidros).',
+    ],
+    equipments: [
+      'Pano de microfibra exclusivo para descontaminação',
+      'Luva nitrílica',
+    ],
+    caution:
+      'Evite contato prolongado com plásticos pretos sem pintura, borrachas ressecadas ou acrílicos; nunca deixe secar no sol.',
+    relatedProcedureId: 'sos-manchas-problemas',
+    keywords: ['strike', 'cola', 'insulfilm', 'adesivo', 'piche', 'seiva', 'resina', 'arvore'],
+  },
+  {
+    id: 'tech-delet-borrachas-tapetes',
+    title: 'Delet em Borrachas de Porta, Frisos e Tapetes de Borracha',
+    category: 'Rodas & Borrachas',
+    level: 'Essencial',
+    heroProduct: 'Delet',
+    secondaryProduct: 'Intense / Restaurax',
+    imagePath: '/imagens/delet.png',
+    dilutionOrDose: 'Pronto Uso (ou 1:1 em tapetes leves)',
+    secretHook:
+      'Além de desencardir pneus marrons, o Delet faz milagre em tapetes de borracha encardidos e borrachas de vedação das portas, voltando ao preto fosco de fábrica.',
+    whyItWorks:
+      'Fórmula de alta performance criada especificamente para extrair sujeira impregnada, silicone velho e oxidação de compostos de borracha sem deixar esbranquiçado.',
+    steps: [
+      'Aplique Delet sobre a borracha seca (tapetes fora do carro ou pincel umedecido nas borrachas das portas).',
+      'Esfregue com escova de cerdas firmes (nos tapetes) ou pincel de detalhamento (nas guarnições) até a espuma deixar de sair marrom.',
+      'Enxágue bem os tapetes ou remova todo o resíduo das portas com pano de microfibra úmido.',
+      'Seque totalmente e proteja as borrachas externas com Restaurax (nunca passe silicone escorregadio nos pedais ou tapetes!).',
+    ],
+    equipments: [
+      'Escova para pneus/tapetes',
+      'Pincel resistente a químicos',
+      'Pano de microfibra úmido',
+    ],
+    caution:
+      'NUNCA aplique condicionador brilhante (como Shiny) em tapetes de borracha ou pedais, pois ficam perigosamente escorregadios ao dirigir.',
+    relatedProcedureId: 'rodas-caixa-chassi',
+    keywords: ['delet', 'tapete', 'borracha', 'friso', 'pneu marrom', 'guarnicao'],
+  },
+  {
+    id: 'tech-revelax-vidro-engordurado',
+    title: 'Revelax para Vidro Interno Engordurado e Pré-Vitrificação',
+    category: 'Vidros',
+    level: 'Intermediário',
+    heroProduct: 'Revelax (Revelador de Hologramas)',
+    secondaryProduct: 'Glazy',
+    imagePath: '/imagens/revelax.png',
+    dilutionOrDose: 'Pronto Uso (2 panos: limpa + seca)',
+    secretHook:
+      'Sabe aquele para-brisa interno cheio de névoa branca de gordura/fumaça que só borra quando passa pano? O Revelax desengordura na primeira passada.',
+    whyItWorks:
+      'Remove óleos, silicones voláteis liberados pelo painel ao sol e resíduos de compostos polidores sem deixar filme oleoso, servindo também como preparo obrigatório antes de aplicar Sinergy Paint ou V-Paint.',
+    steps: [
+      'Borrife Revelax diretamente em um pano de microfibra limpa (tipo Waffle ou pelo curto).',
+      'Passe em movimentos horizontais/verticais firmes no vidro interno para quebrar a película de gordura.',
+      'Com um segundo pano de microfibra 100% seco, faça o lustro imediato antes de evaporar.',
+      'Para vitrificação de pintura: borrife Revelax na peça polida e remova suavemente com microfibra macia para zerar qualquer óleo antes do V-Paint.',
+    ],
+    equipments: [
+      '2 panos de microfibra específicos para vidros (Waffle / pelo curto)',
+    ],
+    caution:
+      'Não borrife diretamente sobre o painel ou telas multimídia — sempre aplique no pano primeiro.',
+    relatedProcedureId: 'vidros-chuva-acida',
+    keywords: ['revelax', 'vidro engordurado', 'nevoa', 'embaçado', 'ipa', 'pre vitrificacao', 'holograma'],
+  },
+  {
+    id: 'tech-vmol-pre-lavagem-seco',
+    title: 'Pré-Lavagem Sem Toque com V-Mol no Carro Seco',
+    category: 'Lataria',
+    level: 'Intermediário',
+    heroProduct: 'V-Mol',
+    secondaryProduct: 'V-Floc',
+    imagePath: '/imagens/v-mol.webp',
+    dilutionOrDose: '1:10 a 1:20 (Snow Foam) / 1:50 (Manutenção)',
+    secretHook:
+      'Aplicar V-Mol na Snow Foam com o carro AINDA SECO (antes de bater água) aumenta em muito o poder de descolar barro e insetos sem encostar a luva!',
+    whyItWorks:
+      'Quando o carro está seco, a espuma alcalina não se dilui imediatamente na água parada sobre o verniz, mantendo aderência por 2–3 minutos para amolecer barro e insetos antes do enxágue.',
+    steps: [
+      'Garanta que a lataria esteja 100% fria e na sombra.',
+      'Aplique a espuma de V-Mol de baixo para cima (as partes baixas são mais sujas e ficam mais tempo em ação).',
+      'Aguarde de 2 a 3 minutos sem deixar secar e enxágue de baixo para cima ou em faixas organizadas com alta pressão.',
+      'Agora sim entre com o shampoo neutro V-Floc e a luva de microfibra para a lavagem de contato segura.',
+    ],
+    equipments: [
+      'Canhão Snow Foam',
+      'Lavadora de alta pressão (bico 25° ou 40°)',
+    ],
+    caution:
+      'Jamais deixe o V-Mol secar na pintura ou sob o sol. Em carros com cera natural recém-aplicada, use diluição mais leve (1:50).',
+    relatedProcedureId: 'lataria-lavagem',
+    keywords: ['v-mol', 'vmol', 'pre lavagem', 'snow foam', 'barro', 'insetos', 'sem toque'],
+  },
+  {
+    id: 'tech-blend-layering',
+    title: 'Camada Dupla (Layering): Blend Pasta + Blend Spray Wax',
+    category: 'Proteção & Polimento',
+    level: 'Intermediário',
+    heroProduct: 'Blend Ceramic & Carnauba Spray Wax',
+    secondaryProduct: 'Blend Pasta',
+    imagePath: '/imagens/blend-spray-wax.png',
+    dilutionOrDose: '1 a 2 borrifadas por peça (camada ultrafina)',
+    secretHook:
+      'Combinar uma base de Blend Pasta com manutenção mensal de Blend Spray Wax multiplica a repelência de água e o brilho espelhado por até 7+ meses.',
+    whyItWorks:
+      'A Blend Pasta cria uma ancoragem densa de carnaúba Tipo 1 + SiO2, enquanto a Blend Spray Wax recarrega a camada hidrofóbica superficial após lavagens com V-Floc.',
+    steps: [
+      'Com a pintura limpa, seca e fria, aplique uma camada quase invisível de Blend Pasta com aplicador de espuma.',
+      'Aguarde de 5 a 10 minutos e remova dando lustro com microfibra sem costura.',
+      'Após 1 hora de cura (ou nas próximas lavagens de manutenção), borrife 1 a 2 jatos de Blend Spray Wax por peça.',
+      'Espalhe com uma microfibra macia e dê o acabamento imediato com um segundo pano seco.',
+    ],
+    equipments: [
+      'Aplicador de espuma',
+      '2 panos de microfibra corte a laser (sem costura)',
+    ],
+    caution:
+      'Excesso de produto gera manchas oleosas (haze), especialmente em carros pretos ou escuros. Use sempre pouquíssimo produto.',
+    relatedProcedureId: 'protecao-brilho',
+    keywords: ['blend', 'layering', 'camada dupla', 'cera', 'brilho', 'hidrofobia', 'sio2'],
+  },
+  {
+    id: 'tech-sintra-couro-fosco',
+    title: 'Sintra Pro no Espumador para Couro Brilhante Voltar ao Fosco',
+    category: 'Interior & Couro',
+    level: 'Avançado',
+    heroProduct: 'Sintra Pro',
+    secondaryProduct: 'Hidracouro',
+    imagePath: '/imagens/sintra-pro.png',
+    dilutionOrDose: '1:10 no frasco espumador (espuma seca)',
+    secretHook:
+      'Volante e banco de couro brilhando igual plástico? Isso é gordura acumulada! Sintra Pro 1:10 em espuma seca devolve o aspecto 100% fosco original.',
+    whyItWorks:
+      'A espuma reduz o excesso de água sobre a costura e permite que a ação flotadora leve do Sintra Pro extraia o sebo humano e protetores de silicone antigos que o limpador neutro leve não removeu.',
+    steps: [
+      'Dilua Sintra Pro em 1:10 dentro de um frasco espumador (foamer).',
+      'Aplique a espuma sobre uma escova de cerdas bem macias e trabalhe por partes pequenas em movimentos suaves.',
+      'Remova imediatamente toda a espuma suja com uma microfibra limpa levemente úmida e depois outra seca.',
+      'Após secar completamente, nutra e proteja o couro aplicando uma fina camada de Hidracouro.',
+    ],
+    equipments: [
+      'Frasco espumador (Foamer)',
+      'Escova macia para couro',
+      '2 panos de microfibra limpos',
+      'Aplicador de espuma (para Hidracouro)',
+    ],
+    caution:
+      'Para manutenção regular, prefira sempre o Higicouro (pH neutro). Reserve o Sintra Pro 1:10 apenas para couro muito engordurado e NUNCA pule a hidratação com Hidracouro depois.',
+    relatedProcedureId: 'bancos-de-couro',
+    keywords: ['sintra', 'couro brilhando', 'volante', 'couro fosco', 'espumador', 'gordura', 'hidracouro'],
+  },
+  {
+    id: 'tech-teto-sem-descolar',
+    title: 'Limpeza de Teto por Transferência (Zero Risco de Descolar)',
+    category: 'Interior & Couro',
+    level: 'Essencial',
+    heroProduct: 'Extractus Sensitive',
+    secondaryProduct: 'Sintra Fast',
+    imagePath: '/imagens/extractus-sensitive.png',
+    dilutionOrDose: '1:15 a 1:20 (aplicado no pano, nunca no teto)',
+    secretHook:
+      'Quer limpar teto encardido sem correr o risco de descolar o tecido e tomar prejuízo? Nunca borrife no teto — limpe por transferência na microfibra!',
+    whyItWorks:
+      'A cola que segura o tecido do teto na espuma se dissolve com excesso de água, calor excessivo ou sucção de extratora. O Extractus Sensitive tem pH neutro e baixa espumação, puxando a sujeira apenas na superfície das fibras.',
+    steps: [
+      'Dilua Extractus Sensitive 1:15 em um borrifador e borrife SOMENTE no pano de microfibra (ou no pano preso ao bico da vaporizadora em modo seco).',
+      'Passe o pano levemente umedecido sobre o forro de teto em linhas retas suaves, sem esfregar com força para não levantar bolinhas.',
+      'Vire o pano constantemente para lados limpos conforme a sujeira transfere para a microfibra.',
+      'Finalize passando uma microfibra 100% seca para absorver qualquer vestígio de umidade.',
+    ],
+    equipments: [
+      'Panos de microfibra macios (cor clara para ver a sujeira saindo)',
+      'Borrifador ou vaporizadora com pano acoplado',
+    ],
+    caution:
+      'NUNCA use extratora com sucção nem jogue água ou produto direto no forro de teto. Respeite essa regra para evitar o descolamento do tecido.',
+    relatedProcedureId: 'vapor-e-extratora',
+    keywords: ['teto', 'forro de teto', 'descolar', 'extractus sensitive', 'transferencia', 'vapor'],
+  },
+];
+

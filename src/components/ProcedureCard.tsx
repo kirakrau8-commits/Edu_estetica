@@ -7,6 +7,10 @@ import {
 } from '../data/vonixxDatabase';
 import { VonixxBottleMockup } from './VonixxBottleMockup';
 import { EquipmentThumbnail } from './EquipmentThumbnail';
+import { BrandCostBenefitSelector } from './BrandCostBenefitSelector';
+import { ProAreaShowcaseStrip } from './ProAreaShowcaseStrip';
+import { ProductActionLinks } from './ProductActionLinks';
+import { BrandTierId } from '../data/brandComparisonData';
 
 interface ProcedureCardProps {
   procedure: ProcedureCardData;
@@ -14,8 +18,12 @@ interface ProcedureCardProps {
   onChangeSoilLevel: (procId: string, level: SoilLevel) => void;
   isFavorite: boolean;
   onToggleFavorite: (procId: string) => void;
+  selectedBrandTier: BrandTierId;
+  onSelectBrandTier: (procId: string, tier: BrandTierId) => void;
   /** When true (during active search), focuses strictly on Products & Equipment with steps/alert tucked behind an optional toggle */
   searchFocusMode?: boolean;
+  searchQuery?: string;
+  workshopMode?: boolean;
 }
 
 const getPhTextClass = (phType: PhType): string => {
@@ -37,7 +45,11 @@ export const ProcedureCard: React.FC<ProcedureCardProps> = ({
   onChangeSoilLevel,
   isFavorite,
   onToggleFavorite,
+  selectedBrandTier,
+  onSelectBrandTier,
   searchFocusMode = false,
+  searchQuery = '',
+  workshopMode = false,
 }) => {
   const [showDetailsInSearch, setShowDetailsInSearch] = useState(false);
 
@@ -82,8 +94,8 @@ export const ProcedureCard: React.FC<ProcedureCardProps> = ({
             aria-pressed={isFavorite}
             aria-label={
               isFavorite
-                ? `Remover ${procedure.title} da Minha Bancada`
-                : `Salvar ${procedure.title} na Minha Bancada`
+                ? `Remover ${procedure.title} dos Favoritos`
+                : `Salvar ${procedure.title} nos Favoritos`
             }
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
               isFavorite
@@ -96,7 +108,7 @@ export const ProcedureCard: React.FC<ProcedureCardProps> = ({
                 isFavorite ? 'text-amber-400 fill-amber-400' : 'text-zinc-500'
               }`}
             />
-            <span>{isFavorite ? 'Na Bancada' : 'Favoritar'}</span>
+            <span>{isFavorite ? 'Favorito' : 'Favoritar'}</span>
           </button>
         </div>
 
@@ -179,10 +191,37 @@ export const ProcedureCard: React.FC<ProcedureCardProps> = ({
                   <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
                     {product.role}
                   </p>
+
+                  {/* Quick Google Shopping / YouTube Reviews */}
+                  <div className="mt-2.5 pt-2 border-t border-zinc-800/80">
+                    <ProductActionLinks
+                      brand="Vonixx"
+                      productName={product.name}
+                      compact
+                      workshopMode={workshopMode}
+                    />
+                  </div>
                 </div>
               </div>
             ))}
           </div>
+
+          {/* Seletor de Marcas / Custo-Benefício (3 Opções Lado a Lado) */}
+          <BrandCostBenefitSelector
+            procedureId={procedure.id}
+            selectedTier={selectedBrandTier}
+            onSelectTier={onSelectBrandTier}
+            searchQuery={searchQuery}
+            collapsible
+            defaultExpanded
+            workshopMode={workshopMode}
+          />
+
+          {/* Catálogo Pro BR (5 a 6 Referências dos Detailers em Galões 5L) */}
+          <ProAreaShowcaseStrip
+            procedureId={procedure.id}
+            workshopMode={workshopMode}
+          />
         </div>
 
         {/* Section 2: Equipamentos Necessários (+ Passo a Passo) */}

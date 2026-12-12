@@ -1,10 +1,20 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, X, Star, RotateCcw, ArrowLeft, Timer, Pause, Play } from 'lucide-react';
+import {
+  Star,
+  RotateCcw,
+  ArrowLeft,
+  Timer,
+  Pause,
+  Play,
+  ArrowRight,
+  Search,
+} from 'lucide-react';
 import {
   CATEGORIES,
   CategoryId,
   PROCEDURES_DATABASE,
-  QUICK_SEARCH_TERMS,
+  VONIXX_PRODUCTS_CATALOG,
+  WASH_ORDER_STEPS,
   SoilLevel,
 } from './data/vonixxDatabase';
 import {
@@ -12,14 +22,35 @@ import {
   ChemicalTimerPreset,
   StockStatus,
 } from './data/workshopData';
+import { BrandTierId } from './data/brandComparisonData';
+import {
+  VS_CODE_NAV_TREE,
+  NavFolderId,
+  WorkspaceViewId,
+} from './data/navigationTree';
+import { STRENGTH_LEVELS, StrengthLevel } from './data/strengthCatalogData';
 import {
   filterProcedures,
   detectRecommendedSoilLevelForQuery,
+  calculateWashProgress,
 } from './utils/detailingLogic';
 import { formatTimerSeconds } from './utils/workshopLogic';
-import { TopBar, ActiveToolTab } from './components/TopBar';
+import {
+  BreadcrumbSegment,
+  extractTopicIdFromView,
+  findNavFolderForView,
+  getBreadcrumbPath,
+  getStrengthTopicById,
+  searchStrengthCatalog,
+} from './utils/strengthCatalogLogic';
+import { ActiveToolTab } from './components/TopBar';
+import { VsCodeSidebar } from './components/VsCodeSidebar';
+import { WorkspaceHeader } from './components/WorkspaceHeader';
+import { StrengthTopicCatalogView } from './components/StrengthTopicCatalogView';
 import { QuickToolsPanel } from './components/QuickToolsPanel';
 import { ProcedureCard } from './components/ProcedureCard';
+import { ProductPackageImage } from './components/ProductPackageImage';
+import { ProductActionLinks } from './components/ProductActionLinks';
 
 const STORAGE_KEYS = {
   FAVORITES: 'top_detail_vonixx_favorites_v1',
@@ -27,6 +58,7 @@ const STORAGE_KEYS = {
   SOIL_LEVELS: 'top_detail_vonixx_soil_levels_v1',
   WORKSHOP_MODE: 'top_detail_workshop_mode_v1',
   INVENTORY_STOCK: 'top_detail_inventory_stock_v1',
+  BRAND_TIERS: 'top_detail_brand_tiers_v1',
 };
 
 const getInitialSoilLevels = (): Record<string, SoilLevel> => {
@@ -72,9 +104,39 @@ const getInitialStockMap = (): Record<string, StockStatus> => {
   return {};
 };
 
+const getInitialBrandTiers = (): Record<string, BrandTierId> => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.BRAND_TIERS);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+};
+
+const getInitialOpenFolders = (): Record<NavFolderId, boolean> => {
+  const map: Record<NavFolderId, boolean> = {
+    'visao-geral': true,
+    'exterior-rodas': true,
+    'interior-estofados': true,
+    'tecnicas-seguranca': false,
+    'ferramentas-controle': false,
+  };
+  for (const folder of VS_CODE_NAV_TREE) {
+    map[folder.id] = folder.defaultOpen;
+  }
+  return map;
+};
+
 function playTimerBeep(frequency: number, durationMs: number) {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const osc = ctx.createOscillator();
@@ -94,10 +156,46 @@ function playTimerBeep(frequency: number, durationMs: number) {
   }
 }
 
+const TOOL_VIEW_IDS: ReadonlySet<string> = new Set<Exclude<ActiveToolTab, null>>([
+  'car-map',
+  'damage-inspection',
+  'wash-order',
+  'safety-timer',
+  'calculator',
+  'pro-techniques',
+  'stain-finder',
+  'combo-simulator',
+  'protection-selector',
+  'surface-matrix',
+  'products',
+  'pro-catalog',
+  'inventory',
+  'tools-guide',
+  'epi-safety',
+  'glossary',
+  'quiz',
+  'real-gallery',
+]);
+
+const getStrengthBadgeMeta = (level: StrengthLevel) => {
+  return STRENGTH_LEVELS.find((l) => l.id === level) ?? STRENGTH_LEVELS[0];
+};
+
 export default function App() {
+  // Primary VS Code Explorer Navigation State
+  const [activeView, setActiveView] = useState<WorkspaceViewId>('car-map');
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return window.innerWidth >= 1024;
+  });
+  const [openFolders, setOpenFolders] = useState<Record<NavFolderId, boolean>>(
+    getInitialOpenFolders
+  );
+  const [topicSubtopics, setTopicSubtopics] = useState<Record<string, string>>({});
+
+  // Search & Procedures View Filters
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('Todos');
-  const [activeTool, setActiveTool] = useState<ActiveToolTab>(null);
   const [onlyFavorites, setOnlyFavorites] = useState<boolean>(false);
 
   const [workshopMode, setWorkshopMode] = useState<boolean>(() => {
@@ -112,7 +210,7 @@ export default function App() {
     getInitialStockMap()
   );
 
-  // Live chemical timer state (shared across tabs)
+  // Live chemical timer state (shared across views)
   const [activeTimerPreset, setActiveTimerPreset] = useState<ChemicalTimerPreset>(
     CHEMICAL_TIMER_PRESETS[0]
   );
@@ -131,6 +229,9 @@ export default function App() {
   const [cardSoilLevels, setCardSoilLevels] = useState<Record<string, SoilLevel>>(() =>
     getInitialSoilLevels()
   );
+  const [selectedBrandTiers, setSelectedBrandTiers] = useState<
+    Record<string, BrandTierId>
+  >(() => getInitialBrandTiers());
 
   // Sync OLED body class for Modo Oficina
   useEffect(() => {
@@ -158,25 +259,42 @@ export default function App() {
     try {
       localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(favoriteIds));
     } catch {
-      // ignore storage write error
+      // ignore
     }
   }, [favoriteIds]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.WASH_STEPS, JSON.stringify(completedWashSteps));
+      localStorage.setItem(
+        STORAGE_KEYS.WASH_STEPS,
+        JSON.stringify(completedWashSteps)
+      );
     } catch {
-      // ignore storage write error
+      // ignore
     }
   }, [completedWashSteps]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.SOIL_LEVELS, JSON.stringify(cardSoilLevels));
+      localStorage.setItem(
+        STORAGE_KEYS.SOIL_LEVELS,
+        JSON.stringify(cardSoilLevels)
+      );
     } catch {
-      // ignore storage write error
+      // ignore
     }
   }, [cardSoilLevels]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.BRAND_TIERS,
+        JSON.stringify(selectedBrandTiers)
+      );
+    } catch {
+      // ignore
+    }
+  }, [selectedBrandTiers]);
 
   // Chemical Countdown Timer Interval
   useEffect(() => {
@@ -227,7 +345,57 @@ export default function App() {
     }));
   };
 
+  const handleSelectBrandTier = (procId: string, tier: BrandTierId) => {
+    setSelectedBrandTiers((prev) => ({
+      ...prev,
+      [procId]: tier,
+    }));
+  };
+
+  const handleToggleFolder = (folderId: NavFolderId) => {
+    setOpenFolders((prev) => ({
+      ...prev,
+      [folderId]: !prev[folderId],
+    }));
+  };
+
+  const handleSelectView = (viewId: WorkspaceViewId) => {
+    setSearchQuery('');
+    setActiveView(viewId);
+    const parent = findNavFolderForView(viewId);
+    if (parent) {
+      setOpenFolders((prev) => (prev[parent.id] ? prev : { ...prev, [parent.id]: true }));
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleClickBreadcrumb = (segment: BreadcrumbSegment) => {
+    if (segment.viewId) {
+      handleSelectView(segment.viewId);
+      return;
+    }
+    if (segment.folderId) {
+      setSidebarOpen(true);
+      setOpenFolders((prev) => ({ ...prev, [segment.folderId!]: true }));
+    }
+  };
+
   const isSearchActive = searchQuery.trim().length > 0;
+
+  const activeTopicId = extractTopicIdFromView(activeView);
+  const activeTopic = activeTopicId ? getStrengthTopicById(activeTopicId) : null;
+  const activeSubtopicId = activeTopic
+    ? topicSubtopics[activeTopic.id] ?? activeTopic.defaultSubtopicId
+    : undefined;
+
+  const breadcrumbs = useMemo(
+    () =>
+      getBreadcrumbPath(activeView, {
+        subtopicId: activeSubtopicId,
+        searchQuery,
+      }),
+    [activeView, activeSubtopicId, searchQuery]
+  );
 
   const filteredProcedures = useMemo(
     () =>
@@ -240,7 +408,12 @@ export default function App() {
     [selectedCategory, searchQuery, onlyFavorites, favoriteIds, isSearchActive]
   );
 
-  // Automatically switch a card's soil level if the user searches a symptom specific to light or heavy mode
+  const searchStrengthResults = useMemo(
+    () => (isSearchActive ? searchStrengthCatalog(searchQuery) : []),
+    [isSearchActive, searchQuery]
+  );
+
+  // Auto-sync soil level if search matches specific symptom
   useEffect(() => {
     if (!searchQuery.trim()) return;
     const updates: Record<string, SoilLevel> = {};
@@ -265,12 +438,10 @@ export default function App() {
     );
   };
 
-  const handleClearFavorites = () => {
-    setFavoriteIds([]);
-    setOnlyFavorites(false);
-  };
-
-  const handleApplyComboToWorkbench = (procedureIds: string[], soilPreset: SoilLevel) => {
+  const handleApplyComboToWorkbench = (
+    procedureIds: string[],
+    soilPreset: SoilLevel
+  ) => {
     setFavoriteIds(procedureIds);
     setCardSoilLevels((prev) => {
       const next = { ...prev };
@@ -315,10 +486,11 @@ export default function App() {
   const handleJumpToProcedure = (procedureId: string, productName: string) => {
     const targetProc = PROCEDURES_DATABASE.find((p) => p.id === procedureId);
     setOnlyFavorites(false);
-    setActiveTool(null);
+    setSearchQuery('');
+    setActiveView('all-procedures');
+    setOpenFolders((prev) => ({ ...prev, 'visao-geral': true }));
     if (targetProc) {
       setSelectedCategory(targetProc.category);
-      setSearchQuery('');
       const hasInHeavy = targetProc.heavyMode.products.some(
         (p) => p.name.toLowerCase() === productName.toLowerCase()
       );
@@ -331,27 +503,31 @@ export default function App() {
         handleChangeSoilLevel(targetProc.id, 'light');
       }
     }
-    const gridEl = document.getElementById('procedimentos-grid');
-    if (gridEl) {
-      gridEl.scrollIntoView({ behavior: 'smooth' });
-    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSearchChange = (value: string) => {
-    setSearchQuery(value);
-    if (value.trim().length > 0) {
-      setActiveTool(null);
-      setSelectedCategory('Todos');
-      setOnlyFavorites(false);
+  const handleQuickToolSwitch = (tool: ActiveToolTab) => {
+    if (tool === null) {
+      handleSelectView('car-map');
+      return;
     }
+    handleSelectView(tool as WorkspaceViewId);
   };
 
-  const handleSelectToolFromNav = (tool: ActiveToolTab) => {
-    if (tool !== null || searchQuery.trim().length > 0) {
-      setSearchQuery('');
-    }
-    setActiveTool(tool);
-  };
+  const washProgress = calculateWashProgress(
+    completedWashSteps,
+    WASH_ORDER_STEPS.length
+  );
+  const lowStockCount = useMemo(
+    () =>
+      VONIXX_PRODUCTS_CATALOG.filter((item) => stockMap[item.id] === 'acabando')
+        .length,
+    [stockMap]
+  );
+
+  const activeToolForPanel: ActiveToolTab = TOOL_VIEW_IDS.has(activeView)
+    ? (activeView as Exclude<ActiveToolTab, null>)
+    : null;
 
   return (
     <div
@@ -361,313 +537,413 @@ export default function App() {
         workshopMode ? 'bg-black workshop-mode' : 'bg-[#09090b]'
       }`}
     >
-      {/* Top Navigation Bar (Strict 3-Zone Contract) */}
-      <TopBar
-        activeTool={activeTool}
-        onSelectTool={handleSelectToolFromNav}
+      {/* Top Sleek Workspace Bar: Sidebar Toggle + Live Breadcrumb ("Onde Estou") + Search */}
+      <WorkspaceHeader
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
+        breadcrumbs={breadcrumbs}
+        onClickBreadcrumb={handleClickBreadcrumb}
+        onGoHome={() => handleSelectView('car-map')}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
         workshopMode={workshopMode}
+        onToggleWorkshopMode={() => setWorkshopMode((prev) => !prev)}
       />
 
-      <main className="flex-1 pb-16">
-        {/* 1. Hero Section & Busca Inteligente ("Spotlight") */}
-        <section
-          aria-label="Busca Inteligente Spotlight"
-          className={`relative px-4 sm:px-6 border-b border-[#27272a] ${
-            workshopMode
-              ? 'bg-black'
-              : 'bg-gradient-to-b from-blue-950/15 via-[#09090b] to-[#09090b]'
-          } ${isSearchActive ? 'py-4' : 'pt-5 pb-5'}`}
-        >
-          <div className="max-w-4xl mx-auto text-center">
-            {!isSearchActive && (
-              <>
-                <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-zinc-400 mb-2">
-                  <span className="text-blue-400 font-semibold">
-                    Guia Prático de Estética Automotiva
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>Linha Oficial Vonixx</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">28 Produtos, 24 Equipamentos &amp; 16 Ferramentas</span>
-                </div>
+      {/* Main Split Workspace: VS Code Explorer Sidebar + Focused Main Stage */}
+      <div className="flex flex-1 min-w-0">
+        <VsCodeSidebar
+          isOpen={sidebarOpen}
+          onCloseMobile={() => {
+            if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+              setSidebarOpen(false);
+            }
+          }}
+          activeView={activeView}
+          onSelectView={handleSelectView}
+          openFolders={openFolders}
+          onToggleFolder={handleToggleFolder}
+          workshopMode={workshopMode}
+          onToggleWorkshopMode={() => setWorkshopMode((prev) => !prev)}
+          washProgressText={`${washProgress.completedCount}/${washProgress.totalSteps}`}
+          lowStockCount={lowStockCount}
+          timerRunning={timerRunning}
+          timerDisplay={formatTimerSeconds(timerRemaining)}
+        />
 
-                <h1
-                  className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-zinc-100 mx-auto max-w-3xl"
-                  style={{ textWrap: 'balance' }}
-                >
-                  TOP Detail — Protocolo Técnico e Central de Oficina Vonixx
-                </h1>
-
-                <p className="text-xs sm:text-sm text-zinc-400 mt-1.5 max-w-2xl mx-auto">
-                  Pesquise por área ou problema para ver só os produtos e equipamentos necessários, ou use o Mapa do Carro, Cronômetro, Inspeção de Avarias e Controle de Estoque.
-                </p>
-              </>
-            )}
-
-            {/* Centered Spotlight Search Bar */}
-            <div className={`${isSearchActive ? 'mt-0' : 'mt-4'} max-w-2xl mx-auto`}>
-              <div className="relative flex items-center">
-                <Search
-                  aria-hidden="true"
-                  className="absolute left-4 w-5 h-5 text-blue-400 pointer-events-none"
-                />
-                <input
-                  id="spotlight-search-input"
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  aria-label="Buscar por área do carro ou problema/sintoma"
-                  placeholder='Buscar por área ("lataria", "motor", "couro", "teto", "estofado") ou sintoma ("chuva ácida", "piche", "mofo")...'
-                  className={`w-full pl-12 ${searchQuery ? 'pr-28' : 'pr-4'} ${
-                    workshopMode ? 'py-4 text-base' : 'py-3 text-sm sm:text-base'
-                  } rounded-xl bg-[#18181b] border border-[#27272a] focus:border-blue-500 text-zinc-100 placeholder:text-zinc-500 shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all`}
-                />
-                {searchQuery && (
+        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-20">
+          <div className="max-w-7xl mx-auto">
+            {/* 1. FOCUSED SEARCH MODE (ONLY matching multi-brand products + matching protocols) */}
+            {isSearchActive ? (
+              <section
+                aria-label="Resultados da Busca"
+                className="view-fade-in space-y-6"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#27272a]">
+                  <div>
+                    <h1 className="text-lg sm:text-xl font-extrabold text-zinc-100 flex items-center gap-2">
+                      <Search className="w-5 h-5 text-blue-400 shrink-0" />
+                      <span>Resultados para &ldquo;{searchQuery.trim()}&rdquo;</span>
+                    </h1>
+                    <p className="text-xs text-zinc-400 mt-0.5 tabular-nums">
+                      {searchStrengthResults.length}{' '}
+                      {searchStrengthResults.length === 1 ? 'produto' : 'produtos'} no
+                      catálogo por força · {filteredProcedures.length}{' '}
+                      {filteredProcedures.length === 1 ? 'protocolo' : 'protocolos'} com
+                      equipamentos
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Limpar busca"
-                    className="absolute right-2.5 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer"
+                    onClick={handleResetAllFilters}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] hover:border-zinc-600 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Limpar</span>
+                    <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
+                    <span>Limpar busca</span>
                   </button>
-                )}
-              </div>
-
-              {/* Quick Spotlight Symptom & Area Shortcuts (hidden while searching so screen stays clean) */}
-              {!isSearchActive && (
-                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5">
-                  <span className="text-xs text-zinc-500 mr-1">Busca rápida:</span>
-                  {QUICK_SEARCH_TERMS.map((item) => {
-                    const isActive = searchQuery.toLowerCase() === item.label.toLowerCase();
-                    return (
-                      <button
-                        key={item.label}
-                        type="button"
-                        onClick={() => handleSearchChange(isActive ? '' : item.label)}
-                        className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                          isActive
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-[#18181b] border border-[#27272a] text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* 2. Central de Ferramentas da Oficina (oculta durante busca ativa para manter foco total) */}
-        {!isSearchActive && (
-          <div className="pt-5">
-            <QuickToolsPanel
-              activeTool={activeTool}
-              onSelectTool={setActiveTool}
-              completedWashSteps={completedWashSteps}
-              onToggleWashStep={handleToggleWashStep}
-              onResetWashSteps={handleResetWashSteps}
-              favoriteIds={favoriteIds}
-              onToggleFavorite={handleToggleFavorite}
-              onClearFavorites={handleClearFavorites}
-              onlyFavorites={onlyFavorites}
-              onToggleOnlyFavorites={() => setOnlyFavorites((prev) => !prev)}
-              cardSoilLevels={cardSoilLevels}
-              onJumpToProcedure={handleJumpToProcedure}
-              onApplyComboToWorkbench={handleApplyComboToWorkbench}
-              workshopMode={workshopMode}
-              onToggleWorkshopMode={() => setWorkshopMode((prev) => !prev)}
-              stockMap={stockMap}
-              onChangeStock={handleChangeStock}
-              activeTimerPreset={activeTimerPreset}
-              timerRemaining={timerRemaining}
-              timerRunning={timerRunning}
-              timerSoundEnabled={timerSoundEnabled}
-              onSelectTimerPreset={handleSelectTimerPreset}
-              onToggleTimerRun={handleToggleTimerRun}
-              onResetTimer={handleResetTimer}
-              onToggleTimerSound={() => setTimerSoundEnabled((prev) => !prev)}
-            />
-          </div>
-        )}
-
-        {/* 3. Navegação por Categorias & Procedimentos */}
-        <section
-          id="procedimentos-grid"
-          aria-label={
-            isSearchActive
-              ? 'Resultado Focado da Busca'
-              : 'Navegação por Categorias e Procedimentos'
-          }
-          className={`w-full max-w-7xl mx-auto px-4 sm:px-6 ${isSearchActive ? 'pt-5' : ''}`}
-        >
-          {isSearchActive ? (
-            /* Clean Focused Search Bar Header — ONLY result summary + back button */
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-[#27272a]">
-              <div className="text-xs sm:text-sm text-zinc-400">
-                Mostrando apenas produtos e equipamentos para{' '}
-                <strong className="text-zinc-100">&ldquo;{searchQuery.trim()}&rdquo;</strong>
-                <span className="mx-2 text-zinc-600" aria-hidden="true">
-                  ·
-                </span>
-                <span className="font-mono text-blue-400 tabular-nums">
-                  {filteredProcedures.length}{' '}
-                  {filteredProcedures.length === 1 ? 'resultado' : 'resultados'}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={handleResetAllFilters}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] hover:border-zinc-600 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
-                <span>Voltar para tudo</span>
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3 pb-4 mb-5 border-b border-[#27272a]">
-              {/* Horizontal Category Navigation */}
-              <div
-                role="tablist"
-                aria-label="Categorias de Estética Automotiva"
-                className="flex items-center gap-1.5 overflow-x-auto lg:flex-wrap no-scrollbar pb-1"
-              >
-                {CATEGORIES.map((category) => {
-                  const isSelected = selectedCategory === category && !onlyFavorites;
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      role="tab"
-                      aria-selected={isSelected}
-                      onClick={() => {
-                        setOnlyFavorites(false);
-                        setSelectedCategory(category);
-                      }}
-                      className={`px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                        isSelected
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'bg-[#18181b] border border-[#27272a] text-zinc-400 hover:text-zinc-100 hover:border-zinc-700'
-                      }`}
-                    >
-                      {category}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Sub-toolbar: Result count, Minha Bancada Filter & Global Soil Level Switch */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-2 text-xs text-zinc-400 tabular-nums">
-                  <span>
-                    Exibindo{' '}
-                    <strong className="text-zinc-100">{filteredProcedures.length}</strong> de{' '}
-                    {PROCEDURES_DATABASE.length} procedimentos
-                  </span>
-                  {(selectedCategory !== 'Todos' || onlyFavorites) && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <button
-                        type="button"
-                        onClick={handleResetAllFilters}
-                        className="text-blue-400 hover:text-blue-300 font-semibold underline underline-offset-4 cursor-pointer"
-                      >
-                        Mostrar todos
-                      </button>
-                    </>
-                  )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setOnlyFavorites((prev) => !prev)}
-                    aria-pressed={onlyFavorites}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
-                      onlyFavorites
-                        ? 'bg-amber-500 text-zinc-950 border-amber-400'
-                        : 'bg-[#18181b] border-[#27272a] text-zinc-300 hover:border-zinc-700'
-                    }`}
-                  >
-                    <Star
-                      className={`w-3.5 h-3.5 ${
-                        onlyFavorites
-                          ? 'text-zinc-950 fill-zinc-950'
-                          : favoriteIds.length > 0
-                          ? 'text-amber-400 fill-amber-400'
-                          : 'text-zinc-500'
-                      }`}
-                    />
-                    <span>Minha Bancada ({favoriteIds.length})</span>
-                  </button>
-
-                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#18181b] border border-[#27272a]">
+                {searchStrengthResults.length === 0 &&
+                filteredProcedures.length === 0 ? (
+                  <div className="p-10 rounded-2xl bg-[#18181b] border border-[#27272a] text-center">
+                    <h2 className="text-base font-bold text-zinc-100">
+                      Nenhum resultado encontrado para &ldquo;{searchQuery.trim()}&rdquo;
+                    </h2>
+                    <p className="text-xs sm:text-sm text-zinc-400 mt-1.5 max-w-md mx-auto">
+                      Tente buscar por &ldquo;chuva ácida&rdquo;, &ldquo;pneu&rdquo;,
+                      &ldquo;motor&rdquo;, &ldquo;couro&rdquo;, &ldquo;teto&rdquo;,
+                      &ldquo;extratora&rdquo; ou o nome de uma marca (Vonixx, Easytech,
+                      Protelim).
+                    </p>
                     <button
                       type="button"
-                      onClick={() => handleSetAllSoilLevels('light')}
-                      className="px-2.5 py-1 rounded text-xs font-medium text-zinc-300 hover:text-emerald-300 hover:bg-zinc-800/80 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      onClick={handleResetAllFilters}
+                      className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white cursor-pointer"
                     >
-                      🟢 Todos Pouco Sujo
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSetAllSoilLevels('heavy')}
-                      className="px-2.5 py-1 rounded text-xs font-medium text-zinc-300 hover:text-red-300 hover:bg-zinc-800/80 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      🔴 Todos Muito Sujo
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Voltar ao painel</span>
                     </button>
                   </div>
-                </div>
-              </div>
-            </div>
-          )}
+                ) : (
+                  <>
+                    {/* Matching Strength-Tiered Products */}
+                    {searchStrengthResults.length > 0 && (
+                      <div className="space-y-3">
+                        <h2 className="text-sm font-extrabold text-zinc-200">
+                          Produtos Equivalentes Encontrados ({searchStrengthResults.length})
+                        </h2>
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                          {searchStrengthResults.map(({ topic, product }) => {
+                            const lvlMeta = getStrengthBadgeMeta(product.strength);
+                            return (
+                              <article
+                                key={`${topic.id}-${product.id}`}
+                                className="flex flex-col justify-between rounded-xl bg-[#18181b] border border-[#27272a] hover:border-zinc-600 p-3.5 transition-all"
+                              >
+                                <div>
+                                  <ProductPackageImage
+                                    src={product.imageUrl}
+                                    brand={product.brand}
+                                    productName={product.officialName}
+                                    volume={product.dilutionHint}
+                                    packageType={product.packageType}
+                                    accentColor={product.accentColor}
+                                    variant="stage"
+                                    className="h-36 mb-3"
+                                  />
+                                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                                    <span className="uppercase tracking-wider text-blue-400">
+                                      {product.brand}
+                                    </span>
+                                    <span className="text-zinc-600">·</span>
+                                    <span className="text-zinc-300">
+                                      {lvlMeta.emoji} {lvlMeta.shortLabel}
+                                    </span>
+                                  </div>
+                                  <h3 className="text-base font-extrabold text-zinc-100 mt-0.5">
+                                    {product.officialName}
+                                  </h3>
+                                  <p className="text-xs text-zinc-300 mt-1.5 leading-relaxed">
+                                    {product.summary}
+                                  </p>
+                                  <p className="text-[11px] text-zinc-400 mt-1.5">
+                                    <strong className="text-zinc-200">Como usar:</strong>{' '}
+                                    {product.howToUse}
+                                  </p>
+                                </div>
+                                <div className="mt-3 pt-2.5 border-t border-zinc-800/80 space-y-2">
+                                  <ProductActionLinks
+                                    brand={product.brand}
+                                    productName={product.officialName}
+                                    compact
+                                    workshopMode={workshopMode}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setTopicSubtopics((prev) => ({
+                                        ...prev,
+                                        [topic.id]: product.subtopicId,
+                                      }));
+                                      handleSelectView(
+                                        `topic:${topic.id}` as WorkspaceViewId
+                                      );
+                                    }}
+                                    className="w-full inline-flex items-center justify-between text-[11px] font-bold text-blue-400 hover:text-blue-300 pt-1 cursor-pointer"
+                                  >
+                                    <span>
+                                      Abrir pasta: {topic.folderLabel} › {topic.title}
+                                    </span>
+                                    <ArrowRight className="w-3 h-3 shrink-0" />
+                                  </button>
+                                </div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
-          {/* 4. Cards Interativos de Procedimentos */}
-          {filteredProcedures.length === 0 ? (
-            <div className="p-10 rounded-2xl bg-[#18181b] border border-[#27272a] text-center my-6">
-              <h2 className="text-lg font-bold text-zinc-100">
-                {onlyFavorites
-                  ? 'Nenhum procedimento salvo na Minha Bancada'
-                  : 'Nenhum procedimento encontrado para esse filtro'}
-              </h2>
-              <p className="text-sm text-zinc-400 max-w-md mx-auto mt-1.5">
-                {onlyFavorites
-                  ? 'Marque a estrela nos cards que você pretende executar no veículo do dia para filtrá-los aqui.'
-                  : `Não encontramos protocolos para "${searchQuery.trim()}". Tente buscar por "motor", "rodas", "estofado", "couro", "chuva ácida" ou "piche".`}
-              </p>
-              <button
-                type="button"
-                onClick={handleResetAllFilters}
-                className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition-colors cursor-pointer"
+                    {/* Matching Procedures & Equipment */}
+                    {filteredProcedures.length > 0 && (
+                      <div className="space-y-3 pt-2">
+                        <h2 className="text-sm font-extrabold text-zinc-200">
+                          Protocolos e Equipamentos Necessários ({filteredProcedures.length})
+                        </h2>
+                        <div className="grid grid-cols-1 gap-5">
+                          {filteredProcedures.map((procedure) => (
+                            <ProcedureCard
+                              key={procedure.id}
+                              procedure={procedure}
+                              soilLevel={cardSoilLevels[procedure.id] ?? 'light'}
+                              onChangeSoilLevel={handleChangeSoilLevel}
+                              isFavorite={favoriteIds.includes(procedure.id)}
+                              onToggleFavorite={handleToggleFavorite}
+                              selectedBrandTier={
+                                selectedBrandTiers[procedure.id] ?? 'equilibrio'
+                              }
+                              onSelectBrandTier={handleSelectBrandTier}
+                              searchFocusMode
+                              searchQuery={searchQuery}
+                              workshopMode={workshopMode}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
+            ) : activeTopic ? (
+              /* 2. STRENGTH-TIERED MULTI-BRAND CATALOG VIEW (Exterior & Rodas / Interior & Estofados) */
+              <StrengthTopicCatalogView
+                topic={activeTopic}
+                activeSubtopicId={activeSubtopicId ?? activeTopic.defaultSubtopicId}
+                onChangeSubtopic={(subId) =>
+                  setTopicSubtopics((prev) => ({
+                    ...prev,
+                    [activeTopic.id]: subId,
+                  }))
+                }
+                workshopMode={workshopMode}
+                soilLevel={cardSoilLevels[activeTopic.relatedProcedureId] ?? 'light'}
+                onChangeSoilLevel={handleChangeSoilLevel}
+                isFavorite={favoriteIds.includes(activeTopic.relatedProcedureId)}
+                onToggleFavorite={handleToggleFavorite}
+                selectedBrandTier={
+                  selectedBrandTiers[activeTopic.relatedProcedureId] ?? 'equilibrio'
+                }
+                onSelectBrandTier={handleSelectBrandTier}
+              />
+            ) : activeToolForPanel !== null ? (
+              /* 3. ALL INTERACTIVE TOOLS (3D Car Map, Checklist, Timer, EPIs, Stain Finder, Inventory, etc.) */
+              <QuickToolsPanel
+                activeTool={activeToolForPanel}
+                onSelectTool={handleQuickToolSwitch}
+                completedWashSteps={completedWashSteps}
+                onToggleWashStep={handleToggleWashStep}
+                onResetWashSteps={handleResetWashSteps}
+                favoriteIds={favoriteIds}
+                onToggleFavorite={handleToggleFavorite}
+                onJumpToProcedure={handleJumpToProcedure}
+                onApplyComboToWorkbench={handleApplyComboToWorkbench}
+                workshopMode={workshopMode}
+                onToggleWorkshopMode={() => setWorkshopMode((prev) => !prev)}
+                stockMap={stockMap}
+                onChangeStock={handleChangeStock}
+                activeTimerPreset={activeTimerPreset}
+                timerRemaining={timerRemaining}
+                timerRunning={timerRunning}
+                timerSoundEnabled={timerSoundEnabled}
+                onSelectTimerPreset={handleSelectTimerPreset}
+                onToggleTimerRun={handleToggleTimerRun}
+                onResetTimer={handleResetTimer}
+                onToggleTimerSound={() => setTimerSoundEnabled((prev) => !prev)}
+                selectedBrandTiers={selectedBrandTiers}
+                onSelectBrandTier={handleSelectBrandTier}
+                hideHubGrid
+                onOpenStrengthTopic={(viewId) => handleSelectView(viewId)}
+              />
+            ) : (
+              /* 4. ALL PROCEDURES VIEW (Visão Geral > Todos os Protocolos) */
+              <section
+                id="procedimentos-grid"
+                aria-label="Todos os Protocolos Técnicos"
+                className="view-fade-in space-y-5"
               >
-                <RotateCcw className="w-4 h-4" />
-                Limpar Busca e Ver Todos os Procedimentos
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-6">
-              {filteredProcedures.map((procedure) => (
-                <ProcedureCard
-                  key={procedure.id}
-                  procedure={procedure}
-                  soilLevel={cardSoilLevels[procedure.id] ?? 'light'}
-                  onChangeSoilLevel={handleChangeSoilLevel}
-                  isFavorite={favoriteIds.includes(procedure.id)}
-                  onToggleFavorite={handleToggleFavorite}
-                  searchFocusMode={isSearchActive}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      </main>
+                <div className="flex flex-col gap-3 pb-4 border-b border-[#27272a]">
+                  <div>
+                    <h1 className="text-xl sm:text-2xl font-extrabold text-zinc-100">
+                      Todos os Protocolos Técnicos ({PROCEDURES_DATABASE.length} Áreas)
+                    </h1>
+                    <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
+                      Passo a passo completo com equipamentos, nível de sujeira (Pouco Sujo / Muito Sujo) e seletor de marcas.
+                    </p>
+                  </div>
 
-      {/* Compact Floating Mini-Timer (visible ONLY while chemical timer is actively running & SafetyTimer panel is closed) */}
-      {(timerRunning || timerRemaining === 0) && activeTool !== 'safety-timer' && (
+                  {/* Category Filter Bar */}
+                  <div
+                    role="tablist"
+                    aria-label="Categorias de Estética Automotiva"
+                    className="flex items-center gap-1.5 overflow-x-auto lg:flex-wrap no-scrollbar pb-1"
+                  >
+                    {CATEGORIES.map((category) => {
+                      const isSelected =
+                        selectedCategory === category && !onlyFavorites;
+                      return (
+                        <button
+                          key={category}
+                          type="button"
+                          role="tab"
+                          aria-selected={isSelected}
+                          onClick={() => {
+                            setOnlyFavorites(false);
+                            setSelectedCategory(category);
+                          }}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                            isSelected
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-[#18181b] border border-[#27272a] text-zinc-400 hover:text-zinc-100 hover:border-zinc-700'
+                          }`}
+                        >
+                          {category}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Sub-toolbar */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="flex items-center gap-2 text-xs text-zinc-400 tabular-nums">
+                      <span>
+                        Exibindo{' '}
+                        <strong className="text-zinc-100">
+                          {filteredProcedures.length}
+                        </strong>{' '}
+                        de {PROCEDURES_DATABASE.length} protocolos
+                      </span>
+                      {(selectedCategory !== 'Todos' || onlyFavorites) && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <button
+                            type="button"
+                            onClick={handleResetAllFilters}
+                            className="text-blue-400 hover:text-blue-300 font-semibold underline underline-offset-4 cursor-pointer"
+                          >
+                            Mostrar todos
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setOnlyFavorites((prev) => !prev)}
+                        aria-pressed={onlyFavorites}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                          onlyFavorites
+                            ? 'bg-amber-500 text-zinc-950 border-amber-400'
+                            : 'bg-[#18181b] border-[#27272a] text-zinc-300 hover:border-zinc-700'
+                        }`}
+                      >
+                        <Star
+                          className={`w-3.5 h-3.5 ${
+                            onlyFavorites
+                              ? 'text-zinc-950 fill-zinc-950'
+                              : favoriteIds.length > 0
+                              ? 'text-amber-400 fill-amber-400'
+                              : 'text-zinc-500'
+                          }`}
+                        />
+                        <span>Favoritos ({favoriteIds.length})</span>
+                      </button>
+
+                      <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#18181b] border border-[#27272a]">
+                        <button
+                          type="button"
+                          onClick={() => handleSetAllSoilLevels('light')}
+                          className="px-2.5 py-1 rounded text-xs font-medium text-zinc-300 hover:text-emerald-300 hover:bg-zinc-800/80 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          🟢 Pouco Sujo
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSetAllSoilLevels('heavy')}
+                          className="px-2.5 py-1 rounded text-xs font-medium text-zinc-300 hover:text-red-300 hover:bg-zinc-800/80 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          🔴 Muito Sujo
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {filteredProcedures.length === 0 ? (
+                  <div className="p-10 rounded-2xl bg-[#18181b] border border-[#27272a] text-center">
+                    <h2 className="text-base font-bold text-zinc-100">
+                      Nenhum procedimento marcado nos Favoritos
+                    </h2>
+                    <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto mt-1.5">
+                      Marque a estrela nos cards que você pretende executar no veículo do
+                      dia para filtrá-los aqui.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleResetAllFilters}
+                      className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Ver todos os protocolos</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-6">
+                    {filteredProcedures.map((procedure) => (
+                      <ProcedureCard
+                        key={procedure.id}
+                        procedure={procedure}
+                        soilLevel={cardSoilLevels[procedure.id] ?? 'light'}
+                        onChangeSoilLevel={handleChangeSoilLevel}
+                        isFavorite={favoriteIds.includes(procedure.id)}
+                        onToggleFavorite={handleToggleFavorite}
+                        selectedBrandTier={
+                          selectedBrandTiers[procedure.id] ?? 'equilibrio'
+                        }
+                        onSelectBrandTier={handleSelectBrandTier}
+                        workshopMode={workshopMode}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+        </main>
+      </div>
+
+      {/* Compact Floating Mini-Timer (visible ONLY while chemical timer is actively running & SafetyTimer view is not open) */}
+      {(timerRunning || timerRemaining === 0) && activeView !== 'safety-timer' && (
         <div
           role="status"
           className={`fixed bottom-4 right-4 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl border shadow-2xl ${
@@ -680,14 +956,13 @@ export default function App() {
         >
           <button
             type="button"
-            onClick={() => {
-              setSearchQuery('');
-              setActiveTool('safety-timer');
-            }}
+            onClick={() => handleSelectView('safety-timer')}
             className="flex items-center gap-2 text-xs font-bold cursor-pointer"
           >
             <Timer className="w-4 h-4 shrink-0" />
-            <span className="truncate max-w-[140px]">{activeTimerPreset.productName}</span>
+            <span className="truncate max-w-[140px]">
+              {activeTimerPreset.productName}
+            </span>
             <span className="font-mono text-sm font-extrabold tabular-nums">
               {formatTimerSeconds(timerRemaining)}
             </span>
@@ -698,7 +973,11 @@ export default function App() {
             aria-label={timerRunning ? 'Pausar cronômetro' : 'Continuar cronômetro'}
             className="p-1.5 rounded-lg bg-black/25 hover:bg-black/40 cursor-pointer"
           >
-            {timerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            {timerRunning ? (
+              <Pause className="w-3.5 h-3.5" />
+            ) : (
+              <Play className="w-3.5 h-3.5" />
+            )}
           </button>
           <button
             type="button"
@@ -710,28 +989,6 @@ export default function App() {
           </button>
         </div>
       )}
-
-      {/* Clean Footer with Official pH Color Legend */}
-      <footer
-        className={`border-t border-[#27272a] py-6 px-4 sm:px-8 ${
-          workshopMode ? 'bg-black' : 'bg-[#09090b]'
-        }`}
-      >
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-400">
-          <div>
-            <strong className="text-zinc-200">TOP Detail</strong> — Guia Prático de Estética Automotiva (Linha Vonixx)
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <span>🟢 pH Neutro</span>
-            <span aria-hidden="true">·</span>
-            <span>🔵 pH Alcalino</span>
-            <span aria-hidden="true">·</span>
-            <span>🔴 pH Ácido</span>
-            <span aria-hidden="true">·</span>
-            <span>⚪ Acabamento/Proteção</span>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }
