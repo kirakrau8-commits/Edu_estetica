@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { VonixxProduct } from '../data/vonixxDatabase';
+import { resolveAssetPath } from '../utils/assetPath';
 
 interface VonixxBottleMockupProps {
   product: VonixxProduct;
@@ -37,7 +38,7 @@ export const VonixxBottleMockup: React.FC<VonixxBottleMockupProps> = ({
 
       {!imageError ? (
         <img
-          src={product.imagePath}
+          src={resolveAssetPath(product.imagePath)}
           alt={`Frasco oficial ${product.name} Vonixx`}
           referrerPolicy="no-referrer"
           loading="lazy"

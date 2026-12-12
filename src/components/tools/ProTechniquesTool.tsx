@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { resolveAssetPath } from '../../utils/assetPath';
 import {
   Lightbulb,
   Search,
@@ -171,7 +172,7 @@ export const ProTechniquesTool: React.FC<ProTechniquesToolProps> = ({
                 >
                   <div className="w-12 h-14 rounded-lg bg-[#141417] border border-[#27272a] flex items-center justify-center p-1 shrink-0 overflow-hidden">
                     <img
-                      src={item.imagePath}
+                      src={resolveAssetPath(item.imagePath)}
                       alt={`Frasco oficial ${item.heroProduct}`}
                       referrerPolicy="no-referrer"
                       loading="lazy"
@@ -205,7 +206,7 @@ export const ProTechniquesTool: React.FC<ProTechniquesToolProps> = ({
               <div className="flex flex-col sm:flex-row items-start gap-4 pb-4 border-b border-[#27272a]">
                 <div className="w-24 h-28 sm:w-28 sm:h-32 rounded-xl bg-[#141417] border border-[#27272a] flex items-center justify-center p-2 shrink-0 overflow-hidden">
                   <img
-                    src={activeTech.imagePath}
+                    src={resolveAssetPath(activeTech.imagePath)}
                     alt={`Foto real ${activeTech.heroProduct} Vonixx`}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.6)]"

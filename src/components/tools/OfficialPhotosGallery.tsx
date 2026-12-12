@@ -6,6 +6,7 @@ import {
   PhType,
 } from '../../data/vonixxDatabase';
 import { filterProductsCatalog } from '../../utils/detailingLogic';
+import { resolveAssetPath } from '../../utils/assetPath';
 
 interface OfficialPhotosGalleryProps {
   onClose: () => void;
@@ -164,7 +165,7 @@ export const OfficialPhotosGallery: React.FC<OfficialPhotosGalleryProps> = ({
                   }}
                 />
                 <img
-                  src={item.imagePath}
+                  src={resolveAssetPath(item.imagePath)}
                   alt={`Foto real oficial ${item.name} Vonixx`}
                   loading="lazy"
                   className="relative z-10 max-h-36 max-w-full object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.85)] transition-transform duration-200 group-hover:scale-105"
@@ -247,7 +248,7 @@ export const OfficialPhotosGallery: React.FC<OfficialPhotosGalleryProps> = ({
 
             <div className="h-72 bg-gradient-to-b from-zinc-900 to-[#09090b] flex items-center justify-center p-6">
               <img
-                src={zoomedProduct.imagePath}
+                src={resolveAssetPath(zoomedProduct.imagePath)}
                 alt={`Foto ampliada ${zoomedProduct.name}`}
                 className="max-h-60 max-w-full object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.85)]"
               />

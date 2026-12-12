@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Share, MoreVertical, X, Smartphone } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { resolveAssetPath } from '../utils/assetPath';
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -50,7 +51,7 @@ export const PWAInstallButton: React.FC = () => {
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <img
-                  src="/apple-touch-icon.png"
+                  src={resolveAssetPath('/apple-touch-icon.png')}
                   alt="Ícone do aplicativo Edu Estética Automotiva"
                   className="w-14 h-14 rounded-2xl border border-zinc-700/80 shadow-lg object-cover shrink-0"
                 />

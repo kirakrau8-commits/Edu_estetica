@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isIOSUserAgent, isStandaloneDisplayMode } from '../hooks/usePWAInstall';
+import { resolveAssetPath } from './assetPath';
 
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 
@@ -18,14 +19,14 @@ function readPngDimensions(filePath: string): { width: number; height: number } 
   return { width, height };
 }
 
-test('PWA manifest meets home-screen installability standards with custom PNG icons', () => {
+test('PWA manifest meets home-screen installability standards with relative GitHub Pages paths', () => {
   const manifestPath = path.join(PUBLIC_DIR, 'manifest.webmanifest');
   assert.ok(fs.existsSync(manifestPath), 'manifest.webmanifest must exist');
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-  assert.equal(manifest.id, '/');
-  assert.equal(manifest.start_url, '/');
-  assert.equal(manifest.scope, '/');
+  assert.equal(manifest.id, './');
+  assert.equal(manifest.start_url, './');
+  assert.equal(manifest.scope, './');
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.name, 'Edu Estética Automotiva');
   assert.ok(
@@ -35,11 +36,15 @@ test('PWA manifest meets home-screen installability standards with custom PNG ic
 
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 3);
 
-  // Separate purposes: no combined "any maskable"
+  // Separate purposes: no combined "any maskable", and relative "./" src for subpath hosting
   for (const icon of manifest.icons) {
     assert.notEqual(icon.purpose, 'any maskable');
     assert.equal(icon.type, 'image/png');
-    const rel = icon.src.replace(/^\//, '');
+    assert.ok(
+      icon.src.startsWith('./'),
+      `Icon src "${icon.src}" must be relative ("./") for GitHub Pages subpath hosting`
+    );
+    const rel = icon.src.replace(/^\.?\//, '');
     const fullPath = path.join(PUBLIC_DIR, rel);
     assert.ok(fs.existsSync(fullPath), `Icon file ${rel} must exist`);
     const { width, height } = readPngDimensions(fullPath);
@@ -68,12 +73,36 @@ test('PWA manifest meets home-screen installability standards with custom PNG ic
   );
 });
 
-test('iOS apple-touch-icon and favicon PNGs exist with exact dimensions', () => {
+test('iOS apple-touch-icon, favicon PNGs, and GitHub Pages .nojekyll exist', () => {
   const apple = readPngDimensions(path.join(PUBLIC_DIR, 'apple-touch-icon.png'));
   assert.deepEqual(apple, { width: 180, height: 180 });
 
   const fav = readPngDimensions(path.join(PUBLIC_DIR, 'favicon-32x32.png'));
   assert.deepEqual(fav, { width: 32, height: 32 });
+
+  assert.ok(
+    fs.existsSync(path.join(PUBLIC_DIR, '.nojekyll')),
+    'public/.nojekyll must exist for GitHub Pages'
+  );
+});
+
+test('resolveAssetPath resolves root-relative image paths cleanly for GitHub Pages subpaths', () => {
+  assert.equal(
+    resolveAssetPath('/imagens/v-mol.webp', './'),
+    './imagens/v-mol.webp'
+  );
+  assert.equal(
+    resolveAssetPath('/apple-touch-icon.png', '/Edu_Estetica/'),
+    '/Edu_Estetica/apple-touch-icon.png'
+  );
+  assert.equal(
+    resolveAssetPath('https://example.com/foto.png', './'),
+    'https://example.com/foto.png'
+  );
+  assert.equal(
+    resolveAssetPath('./imagens/prizm.webp', './'),
+    './imagens/prizm.webp'
+  );
 });
 
 test('usePWAInstall pure helpers detect iOS user agents and standalone mode', () => {

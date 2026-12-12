@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Search, Sparkles, AlertTriangle, ArrowRight, X } from 'lucide-react';
 import { STAIN_DIAGNOSIS_LIST, StainDiagnosisItem } from '../../data/workshopData';
 import { filterStainDiagnoses } from '../../utils/workshopLogic';
+import { resolveAssetPath } from '../../utils/assetPath';
 
 interface StainDiagnosisToolProps {
   onClose: () => void;
@@ -145,7 +146,7 @@ export const StainDiagnosisTool: React.FC<StainDiagnosisToolProps> = ({
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-12 rounded-lg bg-[#141418] border border-[#27272a] flex items-center justify-center p-1 shrink-0 overflow-hidden">
                       <img
-                        src={item.imagePath}
+                        src={resolveAssetPath(item.imagePath)}
                         alt={item.primaryProduct}
                         loading="lazy"
                         className="w-full h-full object-contain"
@@ -175,7 +176,7 @@ export const StainDiagnosisTool: React.FC<StainDiagnosisToolProps> = ({
                 <div className="flex items-start gap-4">
                   <div className="w-24 h-28 rounded-xl bg-gradient-to-b from-zinc-900 to-[#0d0d11] border border-[#27272a] flex items-center justify-center p-2 shrink-0 overflow-hidden">
                     <img
-                      src={activeItem.imagePath}
+                      src={resolveAssetPath(activeItem.imagePath)}
                       alt={`Foto oficial ${activeItem.primaryProduct} Vonixx`}
                       className="w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.75)]"
                     />

@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { EquipmentIconType, EquipmentItem } from '../data/vonixxDatabase';
+import { resolveAssetPath } from '../utils/assetPath';
 
 interface EquipmentThumbnailProps {
   equipment: EquipmentItem;
@@ -83,7 +84,7 @@ export const EquipmentThumbnail: React.FC<EquipmentThumbnailProps> = ({
 
       {!imageError ? (
         <img
-          src={equipment.imagePath}
+          src={resolveAssetPath(equipment.imagePath)}
           alt={`Foto do equipamento: ${equipment.name}`}
           referrerPolicy="no-referrer"
           loading="lazy"

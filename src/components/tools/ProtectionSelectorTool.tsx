@@ -4,6 +4,7 @@ import {
   PROTECTION_OPTIONS,
   ProtectionCategory,
 } from '../../data/workshopData';
+import { resolveAssetPath } from '../../utils/assetPath';
 
 interface ProtectionSelectorToolProps {
   onClose: () => void;
@@ -109,7 +110,7 @@ export const ProtectionSelectorTool: React.FC<ProtectionSelectorToolProps> = ({
                   <div className="flex items-start gap-3 min-w-0">
                     <div className="w-14 h-16 rounded-lg bg-[#141418] border border-[#27272a] flex items-center justify-center p-1 shrink-0 overflow-hidden">
                       <img
-                        src={item.imagePath}
+                        src={resolveAssetPath(item.imagePath)}
                         alt={`Foto oficial ${item.name} Vonixx`}
                         loading="lazy"
                         className="w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)]"
@@ -188,7 +189,7 @@ export const ProtectionSelectorTool: React.FC<ProtectionSelectorToolProps> = ({
                 <th key={item.id} className="py-3 px-4 font-extrabold text-zinc-100">
                   <div className="flex items-center gap-2.5">
                     <img
-                      src={item.imagePath}
+                      src={resolveAssetPath(item.imagePath)}
                       alt={item.name}
                       loading="lazy"
                       className="w-7 h-9 object-contain shrink-0"

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { PackageType } from '../data/proDetailerCatalog';
+import { resolveAssetPath } from '../utils/assetPath';
 
 interface ProductPackageImageProps {
   src: string;
@@ -193,7 +194,7 @@ export const ProductPackageImage: React.FC<ProductPackageImageProps> = ({
       >
         {!hasError ? (
           <img
-            src={src}
+            src={resolveAssetPath(src)}
             alt={`Foto original ${brand} ${productName}`}
             referrerPolicy="no-referrer"
             loading="lazy"
@@ -227,7 +228,7 @@ export const ProductPackageImage: React.FC<ProductPackageImageProps> = ({
 
       {!hasError ? (
         <img
-          src={src}
+          src={resolveAssetPath(src)}
           alt={`Foto real da embalagem ${brand} ${productName}`}
           referrerPolicy="no-referrer"
           loading="lazy"
