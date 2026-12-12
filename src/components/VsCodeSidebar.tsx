@@ -27,12 +27,21 @@ import {
   ShieldPlus,
   Moon,
   X,
+  Star,
+  Bot,
+  ListChecks,
+  Scale,
+  Sun,
+  MessageSquareShare,
+  MapPin,
 } from 'lucide-react';
 import {
   VS_CODE_NAV_TREE,
   NavFolderId,
   WorkspaceViewId,
 } from '../data/navigationTree';
+import { buildNearbyStoresMapsUrl } from '../utils/newToolsLogic';
+import { AutomotiveBrandMark } from './AutomotiveBrandMark';
 
 interface VsCodeSidebarProps {
   isOpen: boolean;
@@ -47,6 +56,7 @@ interface VsCodeSidebarProps {
   lowStockCount: number;
   timerRunning: boolean;
   timerDisplay: string;
+  savedWorkbenchCount?: number;
 }
 
 const getFolderAccentClass = (
@@ -80,6 +90,18 @@ const renderLeafIcon = (viewId: WorkspaceViewId, isActive: boolean) => {
   switch (viewId) {
     case 'car-map':
       return <Box className={cls} />;
+    case 'minha-bancada':
+      return <Star className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-amber-400 fill-amber-400' : 'text-amber-400/80'}`} />;
+    case 'ai-assistant':
+      return <Bot className={cls} />;
+    case 'guided-flow':
+      return <ListChecks className={cls} />;
+    case 'product-comparator':
+      return <Scale className={cls} />;
+    case 'inspection-light':
+      return <Sun className={cls} />;
+    case 'post-service-emergency':
+      return <MessageSquareShare className={cls} />;
     case 'all-procedures':
       return <Layers className={cls} />;
     case 'products':
@@ -134,6 +156,7 @@ export const VsCodeSidebar: React.FC<VsCodeSidebarProps> = ({
   lowStockCount,
   timerRunning,
   timerDisplay,
+  savedWorkbenchCount = 0,
 }) => {
   const sidebarSurface = workshopMode
     ? 'bg-black border-zinc-800'
@@ -141,16 +164,35 @@ export const VsCodeSidebar: React.FC<VsCodeSidebarProps> = ({
 
   const renderSidebarInner = () => (
     <div className="flex flex-col h-full w-[276px] select-none">
-      {/* Explorer Header */}
-      <div className="flex items-center justify-between px-4 h-12 border-b border-[#27272a]/80 shrink-0">
-        <span className="text-[11px] font-bold tracking-[0.14em] uppercase text-zinc-400">
-          Explorador · TOP Detail
-        </span>
+      {/* Modern Automotive Brand Header */}
+      <div className="flex items-center justify-between gap-2 px-3.5 py-3 border-b border-[#27272a]/90 bg-gradient-to-r from-blue-950/30 via-[#101014] to-transparent shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            onSelectView('car-map');
+            onCloseMobile();
+          }}
+          data-testid="sidebar-brand-header"
+          className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg"
+        >
+          <AutomotiveBrandMark size="md" />
+          <div className="min-w-0 leading-tight">
+            <div className="text-[14px] font-extrabold tracking-tight text-zinc-50 truncate group-hover:text-white transition-colors">
+              Edu{' '}
+              <span className="bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">
+                Estética
+              </span>
+            </div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400 truncate mt-0.5">
+              Automotiva
+            </div>
+          </div>
+        </button>
         <button
           type="button"
           onClick={onCloseMobile}
           aria-label="Fechar menu lateral"
-          className="lg:hidden p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+          className="lg:hidden p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
@@ -158,7 +200,7 @@ export const VsCodeSidebar: React.FC<VsCodeSidebarProps> = ({
 
       {/* VS Code Animated Folder Tree */}
       <nav
-        aria-label="Árvore de Pastas TOP Detail"
+        aria-label="Árvore de Pastas Edu Estética Automotiva"
         className="flex-1 overflow-y-auto px-2 py-3 space-y-1"
       >
         {VS_CODE_NAV_TREE.map((folder) => {
@@ -221,6 +263,9 @@ export const VsCodeSidebar: React.FC<VsCodeSidebarProps> = ({
                     {folder.items.map((item) => {
                       const isActive = activeView === item.id;
                       let rightMeta = item.shortHint;
+                      if (item.id === 'minha-bancada' && savedWorkbenchCount > 0) {
+                        rightMeta = `${savedWorkbenchCount}`;
+                      }
                       if (item.id === 'wash-order') rightMeta = washProgressText;
                       if (item.id === 'inventory' && lowStockCount > 0) {
                         rightMeta = `${lowStockCount} baixo`;
@@ -275,8 +320,21 @@ export const VsCodeSidebar: React.FC<VsCodeSidebarProps> = ({
         })}
       </nav>
 
-      {/* Sidebar Footer: Modo Oficina OLED Toggle + Quick Safety Legend */}
-      <div className="p-3 border-t border-[#27272a]/80 space-y-2.5 shrink-0">
+      {/* Sidebar Footer: Onde Comprar + Modo Oficina OLED Toggle + Quick Safety Legend */}
+      <div className="p-3 border-t border-[#27272a]/80 space-y-2 shrink-0">
+        <a
+          href={buildNearbyStoresMapsUrl()}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="sidebar-nearby-stores-link"
+          className={`w-full inline-flex items-center justify-center gap-2 px-3 ${
+            workshopMode ? 'py-2.5 text-xs' : 'py-2 text-xs'
+          } rounded-lg bg-[#18181b] border border-[#27272a] hover:border-emerald-500/60 text-zinc-200 hover:text-emerald-300 font-bold transition-colors`}
+        >
+          <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span className="truncate">Onde Comprar Perto de Mim</span>
+        </a>
+
         <button
           type="button"
           onClick={onToggleWorkshopMode}

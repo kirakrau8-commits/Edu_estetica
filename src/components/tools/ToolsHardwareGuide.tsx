@@ -1,23 +1,34 @@
 import React, { useState } from 'react';
-import { Palette, X } from 'lucide-react';
+import { Palette, X, Wrench, Disc, Layers, AlertTriangle } from 'lucide-react';
 import {
   BRUSH_BRISTLE_GUIDES,
   MICROFIBER_COLOR_RULES,
   NOZZLE_DEGREE_GUIDES,
 } from '../../data/workshopData';
+import {
+  DETAILING_MACHINES_GUIDE,
+  POLISHING_PADS_GUIDE,
+  WET_SANDING_GRITS,
+} from '../../data/newToolsData';
 
 interface ToolsHardwareGuideProps {
   onClose: () => void;
   workshopMode: boolean;
 }
 
-type HardwareSubTab = 'microfibras' | 'pinceis' | 'bicos';
+type HardwareSubTab =
+  | 'maquinas'
+  | 'boinas'
+  | 'lixas'
+  | 'microfibras'
+  | 'pinceis'
+  | 'bicos';
 
 export const ToolsHardwareGuide: React.FC<ToolsHardwareGuideProps> = ({
   onClose,
   workshopMode,
 }) => {
-  const [subTab, setSubTab] = useState<HardwareSubTab>('microfibras');
+  const [subTab, setSubTab] = useState<HardwareSubTab>('maquinas');
 
   return (
     <div>
@@ -25,16 +36,16 @@ export const ToolsHardwareGuide: React.FC<ToolsHardwareGuideProps> = ({
         <div>
           <h2 className="text-lg sm:text-xl font-bold text-zinc-100 flex items-center gap-2">
             <Palette className="w-5 h-5 text-blue-400 shrink-0" />
-            Guia de Bicos, Pincéis e Microfibras
+            Guia de Equipamentos, Politrizes, Boinas, Lixas &amp; Acessórios
           </h2>
           <p className="text-sm text-zinc-400 mt-0.5">
-            Código de cores para nunca contaminar panos entre áreas, escolha correta de cerdas e graus seguros de bicos de lavadora.
+            Snow Foam, Extratora, Roto-Orbital vs. Rotativa, boinas por etapa, lixas d&apos;água (1200–3000), código de cores de microfibras, cerdas e bicos.
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Fechar Guia de Bicos, Pincéis e Microfibras"
+          aria-label="Fechar Guia de Equipamentos e Acessórios"
           className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
         >
           <X className="w-5 h-5" />
@@ -44,12 +55,15 @@ export const ToolsHardwareGuide: React.FC<ToolsHardwareGuideProps> = ({
       {/* Sub-Tabs */}
       <div
         role="tablist"
-        aria-label="Seções do Guia de Acessórios"
+        aria-label="Seções do Guia de Equipamentos e Acessórios"
         className="flex flex-wrap items-center gap-1.5 mb-5"
       >
         {[
+          { id: 'maquinas' as const, label: 'Máquinas (Snow Foam, Extratora & Politriz)' },
+          { id: 'boinas' as const, label: 'Boinas de Polimento' },
+          { id: 'lixas' as const, label: "Lixas d'Água (1200–3000)" },
           { id: 'microfibras' as const, label: 'Código de Cores (Microfibras)' },
-          { id: 'pinceis' as const, label: 'Tipos de Cerdas (Pincéis & Escovas)' },
+          { id: 'pinceis' as const, label: 'Cerdas (Pincéis & Escovas)' },
           { id: 'bicos' as const, label: 'Graus de Bicos (Lavadora)' },
         ].map((tab) => (
           <button
@@ -57,6 +71,7 @@ export const ToolsHardwareGuide: React.FC<ToolsHardwareGuideProps> = ({
             type="button"
             role="tab"
             aria-selected={subTab === tab.id}
+            data-testid={`hardware-tab-${tab.id}`}
             onClick={() => setSubTab(tab.id)}
             className={`${
               workshopMode ? 'px-4 py-2.5 text-sm' : 'px-3.5 py-2 text-xs'
@@ -70,6 +85,147 @@ export const ToolsHardwareGuide: React.FC<ToolsHardwareGuideProps> = ({
           </button>
         ))}
       </div>
+
+      {/* 0A. Máquinas: Snow Foam, Extratora, Roto-Orbital vs Rotativa */}
+      {subTab === 'maquinas' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {DETAILING_MACHINES_GUIDE.map((machine) => (
+              <article
+                key={machine.id}
+                className="p-4 rounded-xl bg-[#09090b] border border-[#27272a] flex flex-col justify-between gap-2.5"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
+                      {machine.category}
+                    </span>
+                    <Wrench className="w-4 h-4 text-zinc-500 shrink-0" />
+                  </div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-zinc-100">
+                    {machine.name}
+                  </h3>
+                  <p className="text-xs text-zinc-300 leading-relaxed">
+                    {machine.whatItDoes}
+                  </p>
+                  <p className="text-xs text-zinc-400 leading-relaxed">
+                    <strong className="text-zinc-200">Melhor uso:</strong> {machine.bestUse}
+                  </p>
+                </div>
+                <div className="pt-2.5 border-t border-zinc-800 text-xs text-amber-300 leading-relaxed">
+                  <strong>Dica de Bancada:</strong> {machine.proTip}
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {/* Direct Roto-Orbital vs Rotativa Comparison Strip */}
+          <div className="p-4 rounded-xl bg-[#09090b] border border-blue-500/30">
+            <h3 className="text-sm font-extrabold text-blue-400 mb-2">
+              Comparativo Rápido: Politriz Roto-Orbital vs. Rotativa
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-lg bg-[#141418] border border-emerald-500/25 space-y-1">
+                <div className="font-extrabold text-emerald-400">
+                  Roto-Orbital (15mm / 21mm) — Mais Segura
+                </div>
+                <p className="text-zinc-300">
+                  Movimento orbital elíptico não concentra calor em um ponto só. Acabamento espelhado sem hologramas, ideal para quem está começando e para refino/lustro profissional.
+                </p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#141418] border border-amber-500/25 space-y-1">
+                <div className="font-extrabold text-amber-400">
+                  Rotativa (Eixo Direto) — Corte Pesado Técnico
+                </div>
+                <p className="text-zinc-300">
+                  Torque contínuo remove marcas de lixa e riscos profundos rápido, mas aquece quinas e para-choques plásticos facilmente. Requer mão treinada e finalização para tirar hologramas.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 0B. Boinas de Polimento */}
+      {subTab === 'boinas' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {POLISHING_PADS_GUIDE.map((pad) => (
+            <article
+              key={pad.id}
+              className="p-4 rounded-xl bg-[#09090b] border border-[#27272a] flex flex-col justify-between gap-2.5"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 text-xs font-extrabold text-zinc-100">
+                    <span
+                      aria-hidden="true"
+                      className={`w-3.5 h-3.5 rounded-full shrink-0 ${pad.colorClass}`}
+                    />
+                    {pad.stage}
+                  </span>
+                  <Disc className="w-4 h-4 text-zinc-500 shrink-0" />
+                </div>
+                <h3 className="text-sm font-extrabold text-zinc-100">{pad.material}</h3>
+                <div className="text-[11px] text-zinc-400">
+                  <strong className="text-zinc-300">Cores comuns:</strong> {pad.colorHint}
+                </div>
+                <div className="text-xs text-blue-300 font-semibold">
+                  Combinar com: {pad.pairWith}
+                </div>
+                <p className="text-xs text-zinc-300 leading-relaxed">{pad.whenToUse}</p>
+              </div>
+              <div className="pt-2 border-t border-zinc-800 text-[11.5px] text-amber-300 leading-relaxed">
+                <strong>Atenção:</strong> {pad.caution}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* 0C. Lixas d'Água (Grãos 1200–3000) */}
+      {subTab === 'lixas' && (
+        <div className="space-y-3.5">
+          <div className="p-3.5 rounded-xl bg-amber-950/25 border border-amber-500/35 text-xs text-amber-200 flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <span>
+              <strong>Regra de Ouro do Lixamento:</strong> quanto MENOR o número do grão (ex: 1200), mais agressiva a lixa. Em pintura original, só lixe com medidor de espessura ou deixe para restauração de faróis e repinturas.
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+            {WET_SANDING_GRITS.map((item) => (
+              <article
+                key={item.grit}
+                className="p-4 rounded-xl bg-[#09090b] border border-[#27272a] flex flex-col justify-between gap-2.5"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-lg font-extrabold text-zinc-100 tabular-nums">
+                      #{item.grit}
+                    </span>
+                    <Layers className="w-4 h-4 text-zinc-500 shrink-0" />
+                  </div>
+                  <div
+                    className={`text-[11px] font-bold ${
+                      item.aggressiveness.startsWith('Alta')
+                        ? 'text-red-400'
+                        : item.aggressiveness === 'Média'
+                        ? 'text-amber-400'
+                        : 'text-emerald-400'
+                    }`}
+                  >
+                    {item.aggressiveness}
+                  </div>
+                  <p className="text-xs text-zinc-300 leading-relaxed">{item.idealUse}</p>
+                </div>
+                <div className="pt-2 border-t border-zinc-800 text-[11px] text-zinc-400 leading-relaxed">
+                  {item.safetyRule}
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 1. Microfibers Color Code */}
       {subTab === 'microfibras' && (

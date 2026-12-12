@@ -2,6 +2,12 @@ import React from 'react';
 
 export type ActiveToolTab =
   | 'car-map'
+  | 'minha-bancada'
+  | 'ai-assistant'
+  | 'guided-flow'
+  | 'product-comparator'
+  | 'inspection-light'
+  | 'post-service-emergency'
   | 'damage-inspection'
   | 'wash-order'
   | 'safety-timer'

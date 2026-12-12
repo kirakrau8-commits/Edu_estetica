@@ -6,10 +6,17 @@ import {
   Search,
   X,
   Moon,
-  Sparkles,
+  EyeOff,
+  Eye,
+  Maximize2,
+  Minimize2,
+  MapPin,
 } from 'lucide-react';
 import { BreadcrumbSegment } from '../utils/strengthCatalogLogic';
 import { NavFolderId, WorkspaceViewId } from '../data/navigationTree';
+import { buildNearbyStoresMapsUrl } from '../utils/newToolsLogic';
+import { AutomotiveBrandMark } from './AutomotiveBrandMark';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface WorkspaceHeaderProps {
   sidebarOpen: boolean;
@@ -21,6 +28,10 @@ interface WorkspaceHeaderProps {
   onSearchChange: (value: string) => void;
   workshopMode: boolean;
   onToggleWorkshopMode: () => void;
+  presentationMode: boolean;
+  onTogglePresentationMode: () => void;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
 }
 
 export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
@@ -33,6 +44,10 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   onSearchChange,
   workshopMode,
   onToggleWorkshopMode,
+  presentationMode,
+  onTogglePresentationMode,
+  isFullscreen,
+  onToggleFullscreen,
 }) => {
   return (
     <header
@@ -63,11 +78,15 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           <button
             type="button"
             onClick={onGoHome}
-            className="hidden sm:inline-flex items-center gap-1.5 px-1.5 py-1 rounded-md hover:bg-zinc-800/60 transition-colors cursor-pointer shrink-0"
+            data-testid="header-brand-btn"
+            className="hidden sm:inline-flex items-center gap-2 px-1.5 py-1 rounded-lg hover:bg-zinc-800/60 transition-colors cursor-pointer shrink-0"
           >
-            <Sparkles className="w-4 h-4 text-blue-500 shrink-0" />
+            <AutomotiveBrandMark size="sm" />
             <span className="text-sm font-extrabold tracking-tight text-zinc-100 whitespace-nowrap">
-              TOP <span className="text-blue-400">Detail</span>
+              Edu{' '}
+              <span className="bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">
+                Estética Automotiva
+              </span>
             </span>
           </button>
 
@@ -118,9 +137,9 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           </nav>
         </div>
 
-        {/* RIGHT: Compact Spotlight Search + Quick OLED Toggle */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="relative w-36 sm:w-60 md:w-72">
+        {/* RIGHT: Compact Spotlight Search + Quick Actions */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="relative w-32 sm:w-52 xl:w-64">
             <Search
               aria-hidden="true"
               className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400 pointer-events-none"
@@ -148,6 +167,42 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             )}
           </div>
 
+          <PWAInstallButton />
+
+          <a
+            href={buildNearbyStoresMapsUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Onde comprar produtos de estética automotiva perto de mim (Google Maps)"
+            data-testid="header-nearby-stores-link"
+            className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] hover:border-emerald-500/60 text-xs font-semibold text-zinc-300 hover:text-emerald-300 transition-colors whitespace-nowrap shrink-0"
+          >
+            <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>Lojas</span>
+          </a>
+
+          <button
+            type="button"
+            onClick={onTogglePresentationMode}
+            aria-pressed={presentationMode}
+            data-testid="presentation-mode-btn"
+            title="Modo Apresentação: oculta anotações pessoais para mostrar o app limpo ao cliente"
+            className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              presentationMode
+                ? 'bg-emerald-600 text-white border-emerald-500'
+                : 'bg-[#18181b] border-[#27272a] text-zinc-300 hover:border-zinc-600 hover:text-zinc-100'
+            }`}
+          >
+            {presentationMode ? (
+              <EyeOff className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <Eye className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+            )}
+            <span className="hidden lg:inline">
+              {presentationMode ? 'Apresentação ON' : 'Apresentação'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={onToggleWorkshopMode}
@@ -159,8 +214,28 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                 : 'bg-[#18181b] border-[#27272a] text-zinc-300 hover:border-zinc-600 hover:text-zinc-100'
             }`}
           >
-            <Moon className={`w-3.5 h-3.5 ${workshopMode ? 'fill-zinc-950' : 'text-amber-400'}`} />
+            <Moon className={`w-3.5 h-3.5 shrink-0 ${workshopMode ? 'fill-zinc-950' : 'text-amber-400'}`} />
             <span>{workshopMode ? 'Oficina ON' : 'Oficina'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleFullscreen}
+            aria-pressed={isFullscreen}
+            data-testid="fullscreen-toggle-btn"
+            aria-label={isFullscreen ? 'Sair da tela cheia' : 'Ativar tela cheia'}
+            title={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia (foco total no conteúdo)'}
+            className={`inline-flex items-center justify-center p-1.5 sm:px-2 sm:py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+              isFullscreen
+                ? 'bg-blue-600 text-white border-blue-500'
+                : 'bg-[#18181b] border-[#27272a] text-zinc-300 hover:border-zinc-600 hover:text-zinc-100'
+            }`}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+            )}
           </button>
         </div>
       </div>

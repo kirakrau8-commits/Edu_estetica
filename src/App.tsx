@@ -51,9 +51,15 @@ import { QuickToolsPanel } from './components/QuickToolsPanel';
 import { ProcedureCard } from './components/ProcedureCard';
 import { ProductPackageImage } from './components/ProductPackageImage';
 import { ProductActionLinks } from './components/ProductActionLinks';
+import { WorkbenchAiChat } from './components/tools/WorkbenchAiChat';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 const STORAGE_KEYS = {
   FAVORITES: 'top_detail_vonixx_favorites_v1',
+  FAVORITE_PRODUCTS: 'top_detail_favorite_products_v1',
+  PERSONAL_NOTES: 'top_detail_personal_notes_v1',
+  GENERAL_NOTES: 'top_detail_general_notes_v1',
+  PRESENTATION_MODE: 'top_detail_presentation_mode_v1',
   WASH_STEPS: 'top_detail_vonixx_wash_steps_v1',
   SOIL_LEVELS: 'top_detail_vonixx_soil_levels_v1',
   WORKSHOP_MODE: 'top_detail_workshop_mode_v1',
@@ -156,8 +162,27 @@ function playTimerBeep(frequency: number, durationMs: number) {
   }
 }
 
+const getInitialRecord = (key: string): Record<string, string> => {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+};
+
 const TOOL_VIEW_IDS: ReadonlySet<string> = new Set<Exclude<ActiveToolTab, null>>([
   'car-map',
+  'minha-bancada',
+  'ai-assistant',
+  'guided-flow',
+  'product-comparator',
+  'inspection-light',
+  'post-service-emergency',
   'damage-inspection',
   'wash-order',
   'safety-timer',
@@ -223,6 +248,28 @@ export default function App() {
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() =>
     getInitialArray<string>(STORAGE_KEYS.FAVORITES)
   );
+  const [favoriteProductKeys, setFavoriteProductKeys] = useState<string[]>(() =>
+    getInitialArray<string>(STORAGE_KEYS.FAVORITE_PRODUCTS)
+  );
+  const [personalNotes, setPersonalNotes] = useState<Record<string, string>>(() =>
+    getInitialRecord(STORAGE_KEYS.PERSONAL_NOTES)
+  );
+  const [generalNotes, setGeneralNotes] = useState<string>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.GENERAL_NOTES) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const [presentationMode, setPresentationMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.PRESENTATION_MODE) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [compareKeys, setCompareKeys] = useState<string[]>([]);
   const [completedWashSteps, setCompletedWashSteps] = useState<number[]>(() =>
     getInitialArray<number>(STORAGE_KEYS.WASH_STEPS)
   );
@@ -296,6 +343,57 @@ export default function App() {
     }
   }, [selectedBrandTiers]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.FAVORITE_PRODUCTS,
+        JSON.stringify(favoriteProductKeys)
+      );
+    } catch {
+      // ignore
+    }
+  }, [favoriteProductKeys]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.PERSONAL_NOTES,
+        JSON.stringify(personalNotes)
+      );
+    } catch {
+      // ignore
+    }
+  }, [personalNotes]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.GENERAL_NOTES, generalNotes);
+    } catch {
+      // ignore
+    }
+  }, [generalNotes]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.PRESENTATION_MODE,
+        String(presentationMode)
+      );
+    } catch {
+      // ignore
+    }
+  }, [presentationMode]);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement && isFullscreen) {
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, [isFullscreen]);
+
   // Chemical Countdown Timer Interval
   useEffect(() => {
     if (!timerRunning) return;
@@ -324,6 +422,21 @@ export default function App() {
     setTimerRemaining(preset.seconds);
   };
 
+  const handleQuickStartSeconds = (seconds: number, label: string) => {
+    const quickPreset: ChemicalTimerPreset = {
+      id: `quick-${seconds}`,
+      productName: label,
+      seconds,
+      phLabel: '⚡ Disparo Rápido',
+      riskLevel: seconds <= 40 ? 'critical' : 'high',
+      instruction:
+        'Cronômetro rápido de bancada ativo. Enxágue a superfície imediatamente antes do alerta sonoro zerar.',
+    };
+    setActiveTimerPreset(quickPreset);
+    setTimerRemaining(seconds);
+    setTimerRunning(true);
+  };
+
   const handleToggleTimerRun = () => {
     if (timerRemaining === 0) {
       setTimerRemaining(activeTimerPreset.seconds);
@@ -336,6 +449,56 @@ export default function App() {
   const handleResetTimer = () => {
     setTimerRunning(false);
     setTimerRemaining(activeTimerPreset.seconds);
+  };
+
+  const handleToggleFavoriteProduct = (productKey: string) => {
+    setFavoriteProductKeys((prev) =>
+      prev.includes(productKey)
+        ? prev.filter((k) => k !== productKey)
+        : [...prev, productKey]
+    );
+  };
+
+  const handleChangePersonalNote = (key: string, note: string) => {
+    setPersonalNotes((prev) => ({
+      ...prev,
+      [key]: note,
+    }));
+  };
+
+  const handleAddToCompare = (productKey: string) => {
+    setCompareKeys((prev) => {
+      if (prev.includes(productKey)) return prev;
+      if (prev.length >= 3) return [prev[1], prev[2], productKey];
+      return [...prev, productKey];
+    });
+    handleSelectView('product-comparator');
+  };
+
+  const handleToggleFullscreen = () => {
+    const next = !isFullscreen;
+    setIsFullscreen(next);
+    if (next) {
+      setSidebarOpen(false);
+      try {
+        if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => undefined);
+        }
+      } catch {
+        // graceful iframe layout fallback
+      }
+    } else {
+      if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+        setSidebarOpen(true);
+      }
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => undefined);
+        }
+      } catch {
+        // ignore
+      }
+    }
   };
 
   const handleChangeStock = (productId: string, status: StockStatus) => {
@@ -548,6 +711,10 @@ export default function App() {
         onSearchChange={setSearchQuery}
         workshopMode={workshopMode}
         onToggleWorkshopMode={() => setWorkshopMode((prev) => !prev)}
+        presentationMode={presentationMode}
+        onTogglePresentationMode={() => setPresentationMode((prev) => !prev)}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={handleToggleFullscreen}
       />
 
       {/* Main Split Workspace: VS Code Explorer Sidebar + Focused Main Stage */}
@@ -569,6 +736,7 @@ export default function App() {
           lowStockCount={lowStockCount}
           timerRunning={timerRunning}
           timerDisplay={formatTimerSeconds(timerRemaining)}
+          savedWorkbenchCount={favoriteProductKeys.length + favoriteIds.length}
         />
 
         <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-20">
@@ -754,9 +922,16 @@ export default function App() {
                   selectedBrandTiers[activeTopic.relatedProcedureId] ?? 'equilibrio'
                 }
                 onSelectBrandTier={handleSelectBrandTier}
+                favoriteProductKeys={favoriteProductKeys}
+                onToggleFavoriteProduct={handleToggleFavoriteProduct}
+                personalNotes={personalNotes}
+                onChangePersonalNote={handleChangePersonalNote}
+                presentationMode={presentationMode}
+                compareKeys={compareKeys}
+                onAddToCompare={handleAddToCompare}
               />
             ) : activeToolForPanel !== null ? (
-              /* 3. ALL INTERACTIVE TOOLS (3D Car Map, Checklist, Timer, EPIs, Stain Finder, Inventory, etc.) */
+              /* 3. ALL INTERACTIVE TOOLS (3D Car Map, Minha Bancada, Chat IA, Comparator, Guided Flow, Light, WhatsApp, Checklist, Timer, etc.) */
               <QuickToolsPanel
                 activeTool={activeToolForPanel}
                 onSelectTool={handleQuickToolSwitch}
@@ -776,6 +951,7 @@ export default function App() {
                 timerRunning={timerRunning}
                 timerSoundEnabled={timerSoundEnabled}
                 onSelectTimerPreset={handleSelectTimerPreset}
+                onQuickStartSeconds={handleQuickStartSeconds}
                 onToggleTimerRun={handleToggleTimerRun}
                 onResetTimer={handleResetTimer}
                 onToggleTimerSound={() => setTimerSoundEnabled((prev) => !prev)}
@@ -783,6 +959,16 @@ export default function App() {
                 onSelectBrandTier={handleSelectBrandTier}
                 hideHubGrid
                 onOpenStrengthTopic={(viewId) => handleSelectView(viewId)}
+                favoriteProductKeys={favoriteProductKeys}
+                onToggleFavoriteProduct={handleToggleFavoriteProduct}
+                personalNotes={personalNotes}
+                onChangePersonalNote={handleChangePersonalNote}
+                generalNotes={generalNotes}
+                onChangeGeneralNotes={setGeneralNotes}
+                presentationMode={presentationMode}
+                compareKeys={compareKeys}
+                onChangeCompareKeys={setCompareKeys}
+                onAddToCompare={handleAddToCompare}
               />
             ) : (
               /* 4. ALL PROCEDURES VIEW (Visão Geral > Todos os Protocolos) */
@@ -946,7 +1132,7 @@ export default function App() {
       {(timerRunning || timerRemaining === 0) && activeView !== 'safety-timer' && (
         <div
           role="status"
-          className={`fixed bottom-4 right-4 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl border shadow-2xl ${
+          className={`fixed top-16 right-4 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl border shadow-2xl ${
             timerRemaining === 0
               ? 'bg-red-700 border-red-400 text-white'
               : timerRemaining <= 10
@@ -989,6 +1175,14 @@ export default function App() {
           </button>
         </div>
       )}
+
+      {/* Floating Quick Workbench AI Chat (Item 18 — hidden when already on full AI Chat page) */}
+      {activeView !== 'ai-assistant' && (
+        <WorkbenchAiChat mode="floating" workshopMode={workshopMode} />
+      )}
+
+      {/* Non-intrusive PWA Offline Connectivity Indicator */}
+      <OfflineIndicator />
     </div>
   );
 }

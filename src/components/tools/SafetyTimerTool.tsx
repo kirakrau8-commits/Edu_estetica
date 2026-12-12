@@ -25,11 +25,18 @@ interface SafetyTimerToolProps {
   isRunning: boolean;
   soundEnabled: boolean;
   onSelectPreset: (preset: ChemicalTimerPreset) => void;
+  onQuickStartSeconds?: (seconds: number, label: string) => void;
   onToggleRun: () => void;
   onResetTimer: () => void;
   onToggleSound: () => void;
   workshopMode: boolean;
 }
+
+const QUICK_TIMERS: { seconds: number; shortLabel: string; presetLabel: string }[] = [
+  { seconds: 30, shortLabel: '30s', presetLabel: 'Timer Rápido (30s · Ácido/Vidro)' },
+  { seconds: 60, shortLabel: '1 min', presetLabel: 'Timer Rápido (1 min · Pneu/Piche)' },
+  { seconds: 120, shortLabel: '2 min', presetLabel: 'Timer Rápido (2 min · Ferroso/Pré-lavagem)' },
+];
 
 export const SafetyTimerTool: React.FC<SafetyTimerToolProps> = ({
   onClose,
@@ -38,6 +45,7 @@ export const SafetyTimerTool: React.FC<SafetyTimerToolProps> = ({
   isRunning,
   soundEnabled,
   onSelectPreset,
+  onQuickStartSeconds,
   onToggleRun,
   onResetTimer,
   onToggleSound,
@@ -76,6 +84,30 @@ export const SafetyTimerTool: React.FC<SafetyTimerToolProps> = ({
       {/* Interactive Chemical Countdown Timer */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-7 space-y-3">
+          {/* Quick 1-Tap Timers (30s / 1 min / 2 min) */}
+          {onQuickStartSeconds && (
+            <div className="p-3 rounded-xl bg-[#09090b] border border-amber-500/30">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400 mb-2">
+                Disparo Rápido com Alerta Sonoro (1 Toque)
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {QUICK_TIMERS.map((qt) => (
+                  <button
+                    key={qt.seconds}
+                    type="button"
+                    data-testid={`quick-timer-${qt.seconds}s`}
+                    onClick={() => onQuickStartSeconds(qt.seconds, qt.presetLabel)}
+                    className={`${
+                      workshopMode ? 'py-3 text-sm' : 'py-2 text-xs'
+                    } rounded-lg bg-amber-500/15 hover:bg-amber-500 hover:text-zinc-950 border border-amber-500/40 font-mono font-extrabold text-amber-300 transition-colors cursor-pointer`}
+                  >
+                    ▶ {qt.shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="text-xs font-semibold text-zinc-300">
             1. Selecione o Produto Químico (Tempo Máximo Seguro na Peça)
           </div>

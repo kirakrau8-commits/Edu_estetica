@@ -1,5 +1,13 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Layers, ClipboardList, Filter, ArrowUpRight } from 'lucide-react';
+import {
+  Layers,
+  ClipboardList,
+  Filter,
+  ArrowUpRight,
+  Star,
+  Scale,
+  NotebookPen,
+} from 'lucide-react';
 import {
   STRENGTH_LEVELS,
   StrengthCatalogProduct,
@@ -29,6 +37,14 @@ interface StrengthTopicCatalogViewProps {
   onToggleFavorite: (procId: string) => void;
   selectedBrandTier: BrandTierId;
   onSelectBrandTier: (procId: string, tier: BrandTierId) => void;
+  // Workbench favorites, notes, presentation mode & comparator
+  favoriteProductKeys?: string[];
+  onToggleFavoriteProduct?: (productKey: string) => void;
+  personalNotes?: Record<string, string>;
+  onChangePersonalNote?: (key: string, note: string) => void;
+  presentationMode?: boolean;
+  compareKeys?: string[];
+  onAddToCompare?: (productKey: string) => void;
 }
 
 type StrengthFilterMode = 'all-columns' | StrengthLevel;
@@ -73,10 +89,18 @@ export const StrengthTopicCatalogView: React.FC<StrengthTopicCatalogViewProps> =
   onToggleFavorite,
   selectedBrandTier,
   onSelectBrandTier,
+  favoriteProductKeys = [],
+  onToggleFavoriteProduct,
+  personalNotes = {},
+  onChangePersonalNote,
+  presentationMode = false,
+  compareKeys = [],
+  onAddToCompare,
 }) => {
   const [sectionTab, setSectionTab] = useState<'catalog' | 'protocol'>('catalog');
   const [strengthFilter, setStrengthFilter] = useState<StrengthFilterMode>('all-columns');
   const [brandFilter, setBrandFilter] = useState<string>('Todas');
+  const [openNoteKeys, setOpenNoteKeys] = useState<Record<string, boolean>>({});
 
   // Reset filters smoothly when switching topic
   useEffect(() => {
@@ -117,6 +141,12 @@ export const StrengthTopicCatalogView: React.FC<StrengthTopicCatalogViewProps> =
 
   const renderProductCard = (product: StrengthCatalogProduct) => {
     const style = getStrengthHeaderStyle(product.strength);
+    const productKey = `${topic.id}:${product.id}`;
+    const isFavProd = favoriteProductKeys.includes(productKey);
+    const isCompared = compareKeys.includes(productKey);
+    const noteText = personalNotes[productKey] ?? '';
+    const isNoteOpen = !!openNoteKeys[productKey] || noteText.trim().length > 0;
+
     return (
       <article
         key={product.id}
@@ -140,21 +170,85 @@ export const StrengthTopicCatalogView: React.FC<StrengthTopicCatalogViewProps> =
             className="h-40 mb-3"
           />
 
-          {/* Brand & Dilution Hint (clean unboxed typographic metadata) */}
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold">
-            <span className="uppercase tracking-wider text-blue-400">
-              {product.brand}
-            </span>
-            {product.dilutionHint && (
-              <>
-                <span className="text-zinc-600" aria-hidden="true">
-                  ·
-                </span>
-                <span className="font-mono text-zinc-400 tabular-nums">
-                  {product.dilutionHint}
-                </span>
-              </>
-            )}
+          {/* Brand, Dilution Hint & Quick Workbench Actions */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold pt-0.5">
+              <span className="uppercase tracking-wider text-blue-400">
+                {product.brand}
+              </span>
+              {product.dilutionHint && (
+                <>
+                  <span className="text-zinc-600" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="font-mono text-zinc-400 tabular-nums">
+                    {product.dilutionHint}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              {onToggleFavoriteProduct && (
+                <button
+                  type="button"
+                  onClick={() => onToggleFavoriteProduct(productKey)}
+                  aria-pressed={isFavProd}
+                  data-testid={`fav-product-${product.id}`}
+                  title={
+                    isFavProd
+                      ? 'Remover da Minha Bancada'
+                      : 'Salvar na Minha Bancada (Favoritos)'
+                  }
+                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                    isFavProd
+                      ? 'bg-amber-500/20 border-amber-500/60 text-amber-400'
+                      : 'bg-[#09090b] border-[#27272a] text-zinc-400 hover:text-amber-300 hover:border-zinc-600'
+                  }`}
+                >
+                  <Star
+                    className={`w-3.5 h-3.5 ${isFavProd ? 'fill-amber-400' : ''}`}
+                  />
+                </button>
+              )}
+
+              {onAddToCompare && (
+                <button
+                  type="button"
+                  onClick={() => onAddToCompare(productKey)}
+                  data-testid={`compare-product-${product.id}`}
+                  title="Comparar lado a lado (X vs Y)"
+                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                    isCompared
+                      ? 'bg-blue-600/25 border-blue-500 text-blue-300'
+                      : 'bg-[#09090b] border-[#27272a] text-zinc-400 hover:text-blue-300 hover:border-zinc-600'
+                  }`}
+                >
+                  <Scale className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              {!presentationMode && onChangePersonalNote && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenNoteKeys((prev) => ({
+                      ...prev,
+                      [productKey]: !prev[productKey],
+                    }))
+                  }
+                  data-testid={`note-toggle-${product.id}`}
+                  title="Adicionar anotação pessoal neste produto"
+                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                    noteText.trim().length > 0
+                      ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400'
+                      : 'bg-[#09090b] border-[#27272a] text-zinc-400 hover:text-zinc-100 hover:border-zinc-600'
+                  }`}
+                >
+                  <NotebookPen className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Official Product Name */}
@@ -170,6 +264,29 @@ export const StrengthTopicCatalogView: React.FC<StrengthTopicCatalogViewProps> =
           <p className="text-[11.5px] text-zinc-400 leading-relaxed mt-2 pt-2 border-t border-zinc-800/80">
             <strong className="text-zinc-200">Como usar:</strong> {product.howToUse}
           </p>
+
+          {/* Personal Note Inline Box (Automatically hidden in Presentation Mode!) */}
+          {!presentationMode && onChangePersonalNote && isNoteOpen && (
+            <div
+              data-testid={`personal-note-box-${product.id}`}
+              className="mt-2.5 p-2 rounded-lg bg-[#09090b] border border-emerald-500/30"
+            >
+              <label
+                htmlFor={`note-input-${product.id}`}
+                className="block text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1"
+              >
+                Minha Anotação Pessoal
+              </label>
+              <input
+                id={`note-input-${product.id}`}
+                type="text"
+                value={noteText}
+                onChange={(e) => onChangePersonalNote(productKey, e.target.value)}
+                placeholder='Ex: "Usei 1:20 no Civic e ficou perfeito"'
+                className="w-full px-2 py-1 rounded bg-[#141418] border border-zinc-800 focus:border-emerald-500 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+              />
+            </div>
+          )}
         </div>
 
         {/* Google Shopping / YouTube Reviews Direct Action Links */}

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Grid3X3, CheckCircle2, AlertTriangle, Ban, X } from 'lucide-react';
+import { Grid3X3, CheckCircle2, AlertTriangle, Ban, X, ShieldOff } from 'lucide-react';
 import {
   COMPATIBILITY_MATRIX,
   COMPATIBILITY_SURFACES,
   CompatibilityStatus,
 } from '../../data/workshopData';
+import { PRODUCT_TRAPS_LIST } from '../../data/newToolsData';
 
 interface SurfaceCompatibilityToolProps {
   onClose: () => void;
@@ -166,6 +167,50 @@ export const SurfaceCompatibilityTool: React.FC<SurfaceCompatibilityToolProps> =
           </tbody>
         </table>
       </div>
+
+      {/* Item 14: Ciladas para Evitar Comprar */}
+      <section
+        aria-label="Ciladas para Evitar Comprar"
+        data-testid="product-traps-section"
+        className="mt-7 pt-6 border-t border-[#27272a] space-y-4"
+      >
+        <div>
+          <h3 className="text-base sm:text-lg font-extrabold text-red-400 flex items-center gap-2">
+            <ShieldOff className="w-5 h-5 shrink-0" />
+            <span>Ciladas para Evitar Comprar (Armadilhas que Estragam o Carro)</span>
+          </h3>
+          <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
+            Produtos baratos de mercado ou receitas caseiras que parecem economizar na hora, mas causam prejuízo em pintura, painel, rodas e pneus.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {PRODUCT_TRAPS_LIST.map((trap) => (
+            <article
+              key={trap.id}
+              className="p-4 rounded-xl bg-[#09090b] border border-red-500/25 flex flex-col justify-between gap-2.5"
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-start gap-2">
+                  <Ban className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                  <h4 className="text-sm font-extrabold text-zinc-100 leading-snug">
+                    {trap.trapName}
+                  </h4>
+                </div>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  <strong className="text-zinc-200">Por que é cilada:</strong> {trap.whyItIsATrap}
+                </p>
+                <p className="text-xs text-red-300 bg-red-950/30 border border-red-500/20 rounded-lg p-2.5 leading-relaxed">
+                  <strong>Dano causado:</strong> {trap.damageCaused}
+                </p>
+              </div>
+              <div className="pt-2 border-t border-zinc-800 text-xs text-emerald-300 leading-relaxed">
+                <strong>Substituição inteligente:</strong> {trap.smartAlternative}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
     </div>
   );
 };

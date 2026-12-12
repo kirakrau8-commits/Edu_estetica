@@ -1,6 +1,8 @@
 export type WorkspaceViewId =
   // Visão Geral
   | 'car-map'
+  | 'minha-bancada'
+  | 'ai-assistant'
   | 'all-procedures'
   | 'products'
   // Exterior & Rodas (Catálogo por Assunto & Força)
@@ -23,6 +25,10 @@ export type WorkspaceViewId =
   | 'safety-timer'
   | 'epi-safety'
   // Ferramentas & Controle
+  | 'guided-flow'
+  | 'product-comparator'
+  | 'inspection-light'
+  | 'post-service-emergency'
   | 'wash-order'
   | 'stain-finder'
   | 'inventory'
@@ -66,6 +72,8 @@ export const VS_CODE_NAV_TREE: NavFolderNode[] = [
     accentColor: 'blue',
     items: [
       { id: 'car-map', label: 'Carro 3D Interativo', shortHint: '360°' },
+      { id: 'minha-bancada', label: 'Minha Bancada', shortHint: 'Favoritos' },
+      { id: 'ai-assistant', label: 'Assistente IA de Bancada', shortHint: 'Chat' },
       { id: 'all-procedures', label: 'Todos os Protocolos', shortHint: '10 áreas' },
       { id: 'products', label: 'Catálogo Completo & Equipamentos', shortHint: 'Fotos' },
     ],
@@ -105,7 +113,7 @@ export const VS_CODE_NAV_TREE: NavFolderNode[] = [
     accentColor: 'rose',
     items: [
       { id: 'pro-techniques', label: 'Macetes de Bancada' },
-      { id: 'surface-matrix', label: 'Substituições & Superfícies' },
+      { id: 'surface-matrix', label: 'Pode / Não Pode & Ciladas' },
       { id: 'safety-timer', label: 'Alertas & Cronômetro' },
       { id: 'epi-safety', label: 'EPIs & 1º Socorros' },
     ],
@@ -116,6 +124,10 @@ export const VS_CODE_NAV_TREE: NavFolderNode[] = [
     defaultOpen: false,
     accentColor: 'violet',
     items: [
+      { id: 'guided-flow', label: 'Passo a Passo Guiado', shortHint: 'Timer' },
+      { id: 'product-comparator', label: 'Comparador X vs Y', shortHint: '2–3' },
+      { id: 'inspection-light', label: 'Luz de Inspeção', shortHint: '6500K' },
+      { id: 'post-service-emergency', label: 'Pós-Serviço (WhatsApp) & SOS' },
       { id: 'wash-order', label: 'Checklist de Lavagem' },
       { id: 'stain-finder', label: 'Diagnóstico de Manchas' },
       { id: 'inventory', label: 'Estoque & Compras' },
@@ -123,7 +135,7 @@ export const VS_CODE_NAV_TREE: NavFolderNode[] = [
       { id: 'damage-inspection', label: 'Mapa de Avarias' },
       { id: 'combo-simulator', label: 'Simulador de Combos' },
       { id: 'protection-selector', label: 'Seletor de Proteção' },
-      { id: 'tools-guide', label: 'Bicos, Pincéis & Panos' },
+      { id: 'tools-guide', label: 'Equipamentos, Boinas & Lixas' },
       { id: 'glossary', label: 'Glossário Técnico' },
       { id: 'quiz', label: 'Quiz de Treinamento' },
       { id: 'pro-catalog', label: 'Catálogo Pro BR (5L)' },

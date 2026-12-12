@@ -1637,5 +1637,62 @@ export const PRO_TECHNIQUES_LIST: ProTechniqueItem[] = [
     relatedProcedureId: 'vapor-e-extratora',
     keywords: ['teto', 'forro de teto', 'descolar', 'extractus sensitive', 'transferencia', 'vapor'],
   },
+  {
+    id: 'tech-izer-substituicao-acido',
+    title: 'Usar Izer (pH Neutro) no Lugar de Ácido em Rodas e Ferrugem',
+    category: 'Rodas & Borrachas',
+    level: 'Essencial',
+    heroProduct: 'Izer (Descontaminante Ferroso)',
+    secondaryProduct: 'Vexus',
+    imagePath: '/imagens/izer.webp',
+    dilutionOrDose: 'Pronto Uso (ou 1:1 para manutenção leve de rodas)',
+    secretHook:
+      'Substitua limpa-rodas ácidos perigosos (que queimam rodas diamantadas, pinças pintadas e parafusos) pelo Izer de pH neutro com reação roxa segura!',
+    whyItWorks:
+      'O Izer reage quimicamente apenas com partículas de ferro/pó de pastilha (ficando roxo ao oxidar o metal), sem agredir verniz diamantado, alumínio polido, cromados ou borrachas.',
+    steps: [
+      'Trabalhe sempre com as rodas, discos e pinças 100% frios e à sombra.',
+      'Pulverize Izer sobre a face e o interior da roda e aguarde 2 a 3 minutos (acompanhe no cronômetro).',
+      'Agite suavemente com pincel de cerdas macias e escova de caixa/tala quando a reação ficar bem roxa.',
+      'Enxágue abundantemente com alta pressão antes que o produto comece a secar.',
+    ],
+    equipments: [
+      'Pincel de detalhamento macio',
+      'Escova para tala interna de roda',
+      'Luva nitrílica e máscara',
+    ],
+    caution:
+      'Nunca deixe o Izer secar na roda nem aplique com o disco de freio quente após rodar com o carro.',
+    relatedProcedureId: 'rodas-caixa-chassi',
+    keywords: ['izer', 'substituicao', 'acido', 'roda diamantada', 'ferrugem', 'ph neutro', 'pinca'],
+  },
+  {
+    id: 'tech-dois-panos-vidro',
+    title: 'Técnica dos 2 Panos no Vidro (Zero Riscos e Zero Manchas)',
+    category: 'Vidros',
+    level: 'Essencial',
+    heroProduct: 'Glazy',
+    secondaryProduct: 'Revelax',
+    imagePath: '/imagens/glazy.webp',
+    dilutionOrDose: 'Pronto Uso (2 a 3 borrifadas por vidro)',
+    secretHook:
+      'Vidro continua embaçado ou marcado quando bate o sol de frente? O segredo não é mais produto — é usar sempre 2 panos Waffle separados (1 limpa, 1 lustra seco)!',
+    whyItWorks:
+      'O primeiro pano absorve a gordura, nicotina e sujeira com Glazy; se você tentar secar com o mesmo pano já úmido/sujo, ele apenas espalha um filme transparente que brilha contra o farol à noite.',
+    steps: [
+      'Dobre duas microfibras exclusivas de vidro (Waffle ou pelo curto) em 4 partes.',
+      'Borrife Glazy no Pano 1 (ou no vidro externo) e faça movimentos retos horizontais por fora e verticais por dentro (assim você sabe de que lado está qualquer mancha).',
+      'Imediatamente passe o Pano 2 100% seco para puxar o brilho cristalino antes de evaporar.',
+      'Se o vidro interno estiver muito engordurado, faça uma pré-passada com Revelax antes do Glazy.',
+    ],
+    equipments: [
+      '2 Panos de microfibra Waffle / pelo curto (cor exclusiva para vidros)',
+    ],
+    caution:
+      'Nunca lave panos de vidro com amaciante e jamais misture com panos que tiveram cera ou silicone de painel.',
+    relatedProcedureId: 'vidros-chuva-acida',
+    keywords: ['glazy', 'dois panos', '2 panos', 'vidro', 'embaçado', 'mancha', 'waffle', 'parabrisa'],
+  },
 ];
+
 

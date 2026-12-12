@@ -68,7 +68,14 @@ import { InventoryShoppingTool } from './tools/InventoryShoppingTool';
 import { OfficialPhotosGallery } from './tools/OfficialPhotosGallery';
 import { ProTechniquesTool } from './tools/ProTechniquesTool';
 import { ProDetailerCatalogTool } from './tools/ProDetailerCatalogTool';
+import { MyWorkbenchTool } from './tools/MyWorkbenchTool';
+import { ProductComparatorTool } from './tools/ProductComparatorTool';
+import { GuidedStepFlowTool } from './tools/GuidedStepFlowTool';
+import { InspectionLightTool } from './tools/InspectionLightTool';
+import { PostServiceAndEmergencyTool } from './tools/PostServiceAndEmergencyTool';
+import { WorkbenchAiChat } from './tools/WorkbenchAiChat';
 import { ProductActionLinks } from './ProductActionLinks';
+import { WorkspaceViewId } from '../data/navigationTree';
 
 type ToolGroup = 'box' | 'diagnostico' | 'guias';
 
@@ -92,13 +99,25 @@ interface QuickToolsPanelProps {
   timerRunning: boolean;
   timerSoundEnabled: boolean;
   onSelectTimerPreset: (preset: ChemicalTimerPreset) => void;
+  onQuickStartSeconds?: (seconds: number, label: string) => void;
   onToggleTimerRun: () => void;
   onResetTimer: () => void;
   onToggleTimerSound: () => void;
   selectedBrandTiers: Record<string, BrandTierId>;
   onSelectBrandTier: (procId: string, tier: BrandTierId) => void;
   hideHubGrid?: boolean;
-  onOpenStrengthTopic?: (viewId: import('../data/navigationTree').WorkspaceViewId) => void;
+  onOpenStrengthTopic?: (viewId: WorkspaceViewId) => void;
+  // New Workbench / Notes / Presentation / Comparator props
+  favoriteProductKeys?: string[];
+  onToggleFavoriteProduct?: (productKey: string) => void;
+  personalNotes?: Record<string, string>;
+  onChangePersonalNote?: (key: string, note: string) => void;
+  generalNotes?: string;
+  onChangeGeneralNotes?: (value: string) => void;
+  presentationMode?: boolean;
+  compareKeys?: string[];
+  onChangeCompareKeys?: (keys: string[]) => void;
+  onAddToCompare?: (productKey: string) => void;
 }
 
 const VOLUME_PRESETS = [500, 1000, 1500, 2000, 5000];
@@ -126,6 +145,12 @@ const getPhColorClass = (phType: PhType): string => {
 
 const TOOL_GROUP_MAP: Record<Exclude<ActiveToolTab, null>, ToolGroup> = {
   'car-map': 'box',
+  'minha-bancada': 'box',
+  'ai-assistant': 'box',
+  'guided-flow': 'box',
+  'product-comparator': 'diagnostico',
+  'inspection-light': 'box',
+  'post-service-emergency': 'guias',
   'damage-inspection': 'box',
   'wash-order': 'box',
   'safety-timer': 'box',
@@ -164,6 +189,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   timerRunning,
   timerSoundEnabled,
   onSelectTimerPreset,
+  onQuickStartSeconds,
   onToggleTimerRun,
   onResetTimer,
   onToggleTimerSound,
@@ -171,6 +197,16 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   onSelectBrandTier,
   hideHubGrid = false,
   onOpenStrengthTopic,
+  favoriteProductKeys = [],
+  onToggleFavoriteProduct = () => undefined,
+  personalNotes = {},
+  onChangePersonalNote = () => undefined,
+  generalNotes = '',
+  onChangeGeneralNotes = () => undefined,
+  presentationMode = false,
+  compareKeys = [],
+  onChangeCompareKeys = () => undefined,
+  onAddToCompare = () => undefined,
 }) => {
   const [activeGroup, setActiveGroup] = useState<ToolGroup>('box');
   const [volumeInput, setVolumeInput] = useState<string>('1000');
@@ -522,6 +558,56 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             />
           )}
 
+          {/* NEW TOOL 10: FAVORITOS ("MINHA BANCADA") E ANOTAÇÕES PESSOAIS */}
+          {activeTool === 'minha-bancada' && (
+            <MyWorkbenchTool
+              favoriteProcedureIds={favoriteIds}
+              onToggleFavoriteProcedure={onToggleFavorite}
+              favoriteProductKeys={favoriteProductKeys}
+              onToggleFavoriteProduct={onToggleFavoriteProduct}
+              personalNotes={personalNotes}
+              onChangePersonalNote={onChangePersonalNote}
+              generalNotes={generalNotes}
+              onChangeGeneralNotes={onChangeGeneralNotes}
+              presentationMode={presentationMode}
+              workshopMode={workshopMode}
+              onOpenView={(viewId) =>
+                onOpenStrengthTopic ? onOpenStrengthTopic(viewId) : onSelectTool('car-map')
+              }
+              onJumpToProcedure={onJumpToProcedure}
+              onAddToCompare={onAddToCompare}
+            />
+          )}
+
+          {/* NEW TOOL 18: ASSISTENTE RÁPIDO DE BANCADA (CHAT IA GEMINI) */}
+          {activeTool === 'ai-assistant' && (
+            <WorkbenchAiChat mode="page" workshopMode={workshopMode} />
+          )}
+
+          {/* NEW TOOL 15: MODO PASSO A PASSO GUIADO (COM TIMER POR ETAPA) */}
+          {activeTool === 'guided-flow' && (
+            <GuidedStepFlowTool workshopMode={workshopMode} />
+          )}
+
+          {/* NEW TOOL 11: COMPARADOR LADO A LADO (X vs Y) */}
+          {activeTool === 'product-comparator' && (
+            <ProductComparatorTool
+              selectedKeys={compareKeys}
+              onChangeSelectedKeys={onChangeCompareKeys}
+              workshopMode={workshopMode}
+            />
+          )}
+
+          {/* NEW TOOL 17: LUZ DE INSPEÇÃO DE PINTURA (2700K / 4500K / 6500K) */}
+          {activeTool === 'inspection-light' && (
+            <InspectionLightTool workshopMode={workshopMode} />
+          )}
+
+          {/* NEW TOOL 19: PÓS-SERVIÇO (WHATSAPP) & KIT EMERGÊNCIA */}
+          {activeTool === 'post-service-emergency' && (
+            <PostServiceAndEmergencyTool workshopMode={workshopMode} />
+          )}
+
           {/* NEW TOOL 10: INSPEÇÃO DE ENTRADA (MAPA DE AVARIAS) */}
           {activeTool === 'damage-inspection' && (
             <DamageInspectionTool
@@ -539,6 +625,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
               isRunning={timerRunning}
               soundEnabled={timerSoundEnabled}
               onSelectPreset={onSelectTimerPreset}
+              onQuickStartSeconds={onQuickStartSeconds}
               onToggleRun={onToggleTimerRun}
               onResetTimer={onResetTimer}
               onToggleSound={onToggleTimerSound}
