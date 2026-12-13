@@ -1777,7 +1777,7 @@ export const PROCEDURES_DATABASE: ProcedureCardData[] = [
 ];
 
 export const VONIXX_SHEET_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSsp1VhkFTvVO6mi0UdBTfOViZDaE67rEnvazLOj5RJm_kXqaMDFao3cdBgz8hyWJbXg_mf3inyKTBd/pub?output=csv';
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSsp1VhkFTvVO6mi0UdBTfOViZDaE67rEnvazLOj5RJm_kXqaMDFao3cdBgz8hyWJbXg_mf3inyKTBd/pubhtml';
 
 function parseCsvLine(line: string): string[] {
   const result: string[] = [];
