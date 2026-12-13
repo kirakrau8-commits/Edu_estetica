@@ -1775,3 +1775,114 @@ export const PROCEDURES_DATABASE: ProcedureCardData[] = [
     },
   },
 ];
+
+export const VONIXX_SHEET_CSV_URL =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSsp1VhkFTvVO6mi0UdBTfOViZDaE67rEnvazLOj5RJm_kXqaMDFao3cdBgz8hyWJbXg_mf3inyKTBd/pub?output=csv';
+
+function parseCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (char === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === ',' && !inQuotes) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+function normalizePhType(rawPh: string): PhType {
+  const value = rawPh.toLowerCase();
+  if (value.includes('neutro')) return 'neutro';
+  if (value.includes('alcalino')) return 'alcalino';
+  if (value.includes('acido') || value.includes('ácido')) return 'acido';
+  return 'acabamento';
+}
+
+function normalizeCategory(rawCat: string): Exclude<CategoryId, 'Todos'> {
+  const match = CATEGORIES.find(
+    (c): c is Exclude<CategoryId, 'Todos'> =>
+      c !== 'Todos' && c.toLowerCase() === rawCat.toLowerCase()
+  );
+  return match ?? 'Lataria';
+}
+
+export async function fetchVonixxProductsFromCsv(
+  csvUrl: string = VONIXX_SHEET_CSV_URL
+): Promise<VonixxCatalogItem[]> {
+  const response = await fetch(csvUrl, { cache: 'no-store' });
+  if (!response.ok) {
+    throw new Error(`Falha ao carregar CSV da planilha (${response.status})`);
+  }
+
+  const csvText = await response.text();
+  const lines = csvText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length <= 1) return VONIXX_PRODUCTS_CATALOG;
+
+  const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
+  const colIndex = (name: string, fallback: number) => {
+    const idx = headers.indexOf(name.toLowerCase());
+    return idx >= 0 ? idx : fallback;
+  };
+
+  const idxId = colIndex('id', 0);
+  const idxName = colIndex('name', 1);
+  const idxImagePath = colIndex('imagepath', 2);
+  const idxPhLabel = colIndex('phlabel', 3);
+  const idxDilution = colIndex('dilution', 4);
+  const idxQuickAction = colIndex('quickaction', 5);
+  const idxRole = colIndex('role', 6);
+  const idxWhereToUse = colIndex('wheretouse', 7);
+  const idxCategory = colIndex('category', 8);
+
+  return lines.slice(1).map((line, index) => {
+    const cols = parseCsvLine(line);
+    const existing = VONIXX_PRODUCTS_CATALOG.find(
+      (p) =>
+        p.id === (cols[idxId] || '') ||
+        p.name.toLowerCase() === (cols[idxName] || '').toLowerCase()
+    );
+
+    const phLabel = cols[idxPhLabel] || existing?.phLabel || '🟢 pH Neutro';
+    const relatedCategory = normalizeCategory(
+      cols[idxCategory] || existing?.relatedCategory || 'Lataria'
+    );
+
+    return {
+      id: cols[idxId] || existing?.id || `produto-${index + 1}`,
+      name: cols[idxName] || existing?.name || 'Produto Vonixx',
+      imagePath: cols[idxImagePath] || existing?.imagePath || '/imagens/v-floc.webp',
+      phType: normalizePhType(phLabel),
+      phLabel,
+      dilution: cols[idxDilution] || existing?.dilution || 'Pronto Uso',
+      quickAction: cols[idxQuickAction] || existing?.quickAction || '',
+      role: cols[idxRole] || existing?.role || '',
+      whereToUse: cols[idxWhereToUse] || existing?.whereToUse || '',
+      relatedProcedureId: existing?.relatedProcedureId || 'lataria-lavagem',
+      relatedCategory,
+      bottleStyle: existing?.bottleStyle ?? {
+        bodyColor: '#18181b',
+        labelAccent: '#3b82f6',
+        capColor: '#3b82f6',
+        bottleShape: 'trigger',
+      },
+    };
+  });
+}
