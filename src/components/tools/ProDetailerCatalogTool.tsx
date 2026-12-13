@@ -14,7 +14,7 @@ import {
   PRO_DETAILER_CATALOG,
   ProAreaId,
   ProBrandName,
-  ProDetailerCatalogItem,
+  ProDetailerProduct,
 } from '../../data/proDetailerCatalog';
 import { PhType, fetchVonixxProductsFromCsv } from '../../data/vonixxDatabase';
 import {
@@ -44,6 +44,21 @@ const getPhTextClass = (phType: PhType): string => {
   }
 };
 
+const getCatalogPackageType = (
+  bottleShape: 'trigger' | 'cylindrical' | 'gallon' | 'paste'
+): 'gallon' | 'bottle' | 'spray' | 'tin' => {
+  switch (bottleShape) {
+    case 'gallon':
+      return 'gallon';
+    case 'paste':
+      return 'tin';
+    case 'trigger':
+      return 'spray';
+    case 'cylindrical':
+      return 'bottle';
+  }
+};
+
 export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
   onClose,
   initialArea = 'caixa-de-roda',
@@ -57,7 +72,7 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   
   // Estado para armazenar a lista de produtos (começa com o catálogo fixo e recebe os da planilha)
-  const [allProducts, setAllProducts] = useState<ProDetailerCatalogItem[]>(PRO_DETAILER_CATALOG);
+  const [allProducts, setAllProducts] = useState<ProDetailerProduct[]>(PRO_DETAILER_CATALOG);
 
   // Carrega os dados da planilha assim que o componente monta
   useEffect(() => {
@@ -66,11 +81,11 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
         const vonixxFromCsv = await fetchVonixxProductsFromCsv();
         
         // Converte os produtos da planilha para o formato do catálogo se necessário
-        const extraItems: ProDetailerCatalogItem[] = vonixxFromCsv.map((item) => ({
+        const extraItems: ProDetailerProduct[] = vonixxFromCsv.map((item) => ({
           id: item.id,
           brand: 'Vonixx',
           name: item.name,
-          packageType: item.bottleStyle.bottleShape,
+          packageType: getCatalogPackageType(item.bottleStyle.bottleShape),
           volume: item.dilution.includes('400') ? '500ml' : '1L',
           isGallon5L: false,
           areaId: (item.relatedCategory === 'Rodas & Chassi' ? 'caixa-de-roda' : 'lataria') as ProAreaId,
@@ -82,6 +97,7 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
           quickAction: item.quickAction || item.role,
           proTip: item.role,
           accentColor: '#3b82f6',
+          socialViral: false,
         }));
 
         // Junta os produtos da planilha com os locais, sem duplicar
