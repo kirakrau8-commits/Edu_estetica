@@ -15,7 +15,7 @@ const SYSTEM_INSTRUCTION = `Você é o Assistente Rápido de Bancada da Edu Est�
 Seu papel é responder dúvidas rápidas de detailers e entusiastas sobre combinações seguras de produtos químicos, diluições, substituições seguras e técnicas práticas de oficina.
 
 Diretrizes obrigatórias:
-1. Foque nas marcas mais usadas no Brasil: Vonixx, Protelim, Easytech, Kers, Cadillac, Autoamerica, Lincoln, Finisher e Koch-Chemie.
+1. Atenda dúvidas sobre QUALQUER marca nacional ou importada de estética automotiva (Vonixx, Protelim, Easytech, Kers, Cadillac, Autoamerica, Lincoln, Finisher, Koch-Chemie, Meguiar's, 3M, CarPro, Mothers, Sonax, Gyeon, Soft99, Wurth, Sandet, Nobrecar, Vintex, entre outras).
 2. SEGURANÇA QUÍMICA EM PRIMEIRO LUGAR:
    - NUNCA recomende misturar produtos ácidos (ex: Prizm, Alumax) com produtos alcalinos (ex: V-Mol, Removex, Delet, Pluri, Impact) no mesmo frasco ou sobre a mesma peça sem enxágue total entre eles.
    - Alerte claramente sobre Prizm: proibido em retrovisores, sob sol ou secar no vidro (máx 40s); alternativa segura sem ácido = V-Cut / composto polidor.
@@ -27,9 +27,9 @@ Diretrizes obrigatórias:
 const PRODUCT_DRAFT_SCHEMA = {
   type: Type.OBJECT,
   properties: {
-    brand: { type: Type.STRING, description: 'Marca oficial do produto (ex: Vonixx, Protelim, Easytech, Kers, Cadillac, Autoamerica, Lincoln, Finisher, CarPro, Koch-Chemie)' },
-    name: { type: Type.STRING, description: 'Nome oficial curto do produto sem repetir a marca (ex: Makker, V-Floc, Pluri, Multi Ecco, IronX)' },
-    volume: { type: Type.STRING, description: 'Volume da embalagem (ex: 500ml, 1.5L, 5L, 200g)' },
+    brand: { type: Type.STRING, description: 'Marca real oficial do produto pedido pelo usuário — pode ser QUALQUER marca nacional ou importada (ex: Meguiar\'s, 3M, CarPro, Koch-Chemie, Mothers, Sonax, Gyeon, Soft99, Wurth, Sandet, Rodabrill, Luxcar, Pérola, Nobrecar, Alcance, Vintex, Protelim, Easytech, Kers, Cadillac, Autoamerica, Lincoln, Finisher, Vonixx, etc.). NUNCA force Vonixx se for outra marca.' },
+    name: { type: Type.STRING, description: 'Nome oficial curto do produto sem repetir a marca (ex: Gold Class Shampoo, Auto Brilho, IronX, Green Star, Pluri, Multi Ecco, Makker)' },
+    volume: { type: Type.STRING, description: 'Volume da embalagem (ex: 500ml, 473ml, 1L, 1.5L, 5L, 200g)' },
     isGallon5L: { type: Type.BOOLEAN, description: 'True se for galão de 5 litros' },
     packageType: { type: Type.STRING, description: 'Um de: gallon, bottle, spray, tin' },
     areaId: { type: Type.STRING, description: 'Um de: caixa-de-roda, pneus, lataria, motor, vidros, plasticos-internos, couro, extratora' },
@@ -81,24 +81,53 @@ function normalizeSlug(text: string): string {
 
 function findLocalMatchingImage(brand: string, name: string): string | null {
   try {
-    const imgDir = path.resolve(__dirname, 'public', 'imagens');
-    if (!fs.existsSync(imgDir)) return null;
-    const files = fs.readdirSync(imgDir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f));
-    const nameSlug = normalizeSlug(name);
-    const fullSlug = normalizeSlug(`${brand}-${name}`);
-    const tokens = nameSlug.split('-').filter((t) => t.length >= 3);
+    const imgRoot = path.resolve(__dirname, 'public', 'imagens');
+    if (!fs.existsSync(imgRoot)) return null;
 
-    for (const file of files) {
-      const base = normalizeSlug(file.replace(/\.[^.]+$/, ''));
-      if (base === nameSlug || base === fullSlug) {
-        return `/imagens/${file}`;
-      }
-    }
-    if (tokens.length > 0) {
+    const brandSlug = normalizeSlug(brand);
+    const brandFirstToken = brandSlug.split('-')[0] || '';
+    const cleanedName = name
+      .replace(/\b\d+(?:[.,]\d+)?\s*(?:ml|l|litros?|g|kg)\b/gi, ' ')
+      .trim();
+    const nameSlug = normalizeSlug(cleanedName || name);
+    const fullSlug = normalizeSlug(`${brand}-${cleanedName || name}`);
+    const nameTokens = nameSlug.split('-').filter((t) => t.length >= 3);
+
+    // 1. Scan multi-brand folders first (/imagens/marcas and /imagens/pro-br)
+    const multiBrandDirs: Array<{ dir: string; prefix: string }> = [
+      { dir: path.join(imgRoot, 'marcas'), prefix: '/imagens/marcas' },
+      { dir: path.join(imgRoot, 'pro-br'), prefix: '/imagens/pro-br' },
+    ];
+
+    for (const { dir, prefix } of multiBrandDirs) {
+      if (!fs.existsSync(dir)) continue;
+      const files = fs.readdirSync(dir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f));
+
+      // Exact brand + name match
       for (const file of files) {
         const base = normalizeSlug(file.replace(/\.[^.]+$/, ''));
-        if (tokens.every((t) => base.includes(t))) {
+        if (base === fullSlug || (brandFirstToken && base.startsWith(brandFirstToken) && nameTokens.length > 0 && nameTokens.every((t) => base.includes(t)))) {
+          return `${prefix}/${file}`;
+        }
+      }
+    }
+
+    // 2. Scan root /imagens (Vonixx bottles) ONLY when brand is Vonixx or omitted
+    const isVonixxOrEmpty = !brandSlug || brandSlug === 'vonixx';
+    if (isVonixxOrEmpty) {
+      const rootFiles = fs.readdirSync(imgRoot).filter((f) => /\.(png|jpe?g|webp)$/i.test(f));
+      for (const file of rootFiles) {
+        const base = normalizeSlug(file.replace(/\.[^.]+$/, ''));
+        if (base === nameSlug || base === fullSlug) {
           return `/imagens/${file}`;
+        }
+      }
+      if (nameTokens.length > 0) {
+        for (const file of rootFiles) {
+          const base = normalizeSlug(file.replace(/\.[^.]+$/, ''));
+          if (nameTokens.every((t) => base.includes(t))) {
+            return `/imagens/${file}`;
+          }
         }
       }
     }
@@ -106,132 +135,6 @@ function findLocalMatchingImage(brand: string, name: string): string | null {
     // ignore fs lookup errors
   }
   return null;
-}
-
-function isSafePublicHttpUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '0.0.0.0' ||
-      host === '::1' ||
-      host.endsWith('.local') ||
-      host.endsWith('.internal') ||
-      /^127\./.test(host) ||
-      /^10\./.test(host) ||
-      /^192\.168\./.test(host) ||
-      /^169\.254\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-      /^fc00:|^fe80:|^fd/i.test(host)
-    ) {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function extractImageFromHtml(html: string, baseUrl: string): string | null {
-  const candidates: string[] = [];
-
-  // 1. og:image and twitter:image meta tags
-  const metaRegex = /<meta\s+[^>]*?(?:property|name)=["'](?:og:image|og:image:secure_url|twitter:image)["'][^>]*?content=["']([^"']+)["'][^>]*?>/gi;
-  const metaRegexRev = /<meta\s+[^>]*?content=["']([^"']+)["'][^>]*?(?:property|name)=["'](?:og:image|og:image:secure_url|twitter:image)["'][^>]*?>/gi;
-
-  for (const rx of [metaRegex, metaRegexRev]) {
-    let m: RegExpExecArray | null;
-    while ((m = rx.exec(html)) !== null) {
-      if (m[1]) candidates.push(m[1].trim());
-    }
-  }
-
-  // 2. JSON-LD Product image
-  const ldRegex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-  let ldMatch: RegExpExecArray | null;
-  while ((ldMatch = ldRegex.exec(html)) !== null) {
-    try {
-      const parsed = JSON.parse(ldMatch[1]);
-      const items = Array.isArray(parsed) ? parsed : [parsed];
-      for (const item of items) {
-        if (item && typeof item === 'object' && item.image) {
-          if (typeof item.image === 'string') {
-            candidates.push(item.image.trim());
-          } else if (Array.isArray(item.image) && typeof item.image[0] === 'string') {
-            candidates.push(item.image[0].trim());
-          } else if (typeof item.image === 'object' && typeof item.image.url === 'string') {
-            candidates.push(item.image.url.trim());
-          }
-        }
-      }
-    } catch {
-      // ignore invalid JSON-LD
-    }
-  }
-
-  for (const raw of candidates) {
-    try {
-      const resolved = new URL(raw, baseUrl).toString();
-      if (
-        isSafePublicHttpUrl(resolved) &&
-        !/logo|favicon|sprite|icon|placeholder|avatar/i.test(resolved)
-      ) {
-        return resolved;
-      }
-    } catch {
-      // skip invalid URL
-    }
-  }
-  return null;
-}
-
-async function tryResolveProductPhotoFromUrls(
-  urls: string[]
-): Promise<{ imagePath: string; imageSourceUrl?: string } | null> {
-  const uniqueUrls = Array.from(new Set(urls)).filter(isSafePublicHttpUrl).slice(0, 3);
-  if (uniqueUrls.length === 0) return null;
-
-  const probes = uniqueUrls.map(async (url) => {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2200);
-    try {
-      const response = await fetch(url, {
-        signal: controller.signal,
-        redirect: 'follow',
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (compatible; EduEsteticaBot/1.0; +https://eduestetica.local)',
-          Accept: 'text/html,application/xhtml+xml,image/*;q=0.8',
-        },
-      });
-      clearTimeout(timeout);
-      if (!response.ok) throw new Error('not ok');
-
-      const contentType = response.headers.get('content-type') || '';
-      if (contentType.startsWith('image/')) {
-        return { imagePath: response.url || url, imageSourceUrl: url };
-      }
-      if (!contentType.includes('text/html')) throw new Error('not html');
-
-      const html = (await response.text()).slice(0, 90000);
-      const extracted = extractImageFromHtml(html, response.url || url);
-      if (extracted) {
-        return { imagePath: extracted, imageSourceUrl: response.url || url };
-      }
-      throw new Error('no image');
-    } catch (err) {
-      clearTimeout(timeout);
-      throw err;
-    }
-  });
-
-  try {
-    return await Promise.any(probes);
-  } catch {
-    return null;
-  }
 }
 
 interface ChatMessageInput {
@@ -291,21 +194,51 @@ async function startServer() {
       }
 
       const rawHistory = Array.isArray(body?.history) ? (body.history as ChatMessageInput[]) : [];
-      const sanitizedHistory = rawHistory
-        .filter(
-          (item): item is ChatMessageInput =>
-            item !== null &&
-            typeof item === 'object' &&
-            (item.role === 'user' || item.role === 'assistant') &&
-            typeof item.text === 'string' &&
-            item.text.trim().length > 0
-        )
-        .slice(-8);
+      const sanitizedRaw = rawHistory.filter(
+        (item): item is ChatMessageInput =>
+          item !== null &&
+          typeof item === 'object' &&
+          (item.role === 'user' || item.role === 'assistant') &&
+          typeof item.text === 'string' &&
+          item.text.trim().length > 0
+      );
+
+      // Build strictly alternating user -> model pairs (never starting with model, never user -> user)
+      const normalizedHistory: Array<{ role: 'user' | 'model'; text: string }> = [];
+      for (const item of sanitizedRaw) {
+        const mappedRole: 'user' | 'model' = item.role === 'assistant' ? 'model' : 'user';
+        const trimmedText = item.text.trim().slice(0, 1500);
+        if (normalizedHistory.length === 0) {
+          if (mappedRole !== 'user') continue;
+          normalizedHistory.push({ role: 'user', text: trimmedText });
+          continue;
+        }
+        const prev = normalizedHistory[normalizedHistory.length - 1];
+        if (prev.role === mappedRole) {
+          if (mappedRole === 'user') {
+            normalizedHistory[normalizedHistory.length - 1] = { role: 'user', text: trimmedText };
+          } else {
+            normalizedHistory[normalizedHistory.length - 1] = {
+              role: 'model',
+              text: `${prev.text}\n${trimmedText}`.slice(0, 1500),
+            };
+          }
+        } else {
+          normalizedHistory.push({ role: mappedRole, text: trimmedText });
+        }
+      }
+      if (normalizedHistory.length > 0 && normalizedHistory[normalizedHistory.length - 1].role === 'user') {
+        normalizedHistory.pop();
+      }
+      let recentHistory = normalizedHistory.slice(-8);
+      while (recentHistory.length > 0 && recentHistory[0].role !== 'user') {
+        recentHistory = recentHistory.slice(1);
+      }
 
       const contents = [
-        ...sanitizedHistory.map((item) => ({
-          role: item.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: item.text.slice(0, 1500) }],
+        ...recentHistory.map((item) => ({
+          role: item.role,
+          parts: [{ text: item.text }],
         })),
         {
           role: 'user',
@@ -313,18 +246,58 @@ async function startServer() {
         },
       ];
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents,
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
-          thinkingConfig: {
-            thinkingLevel: ThinkingLevel.LOW,
-          },
-        },
-      });
+      const extractReplyText = (resp: {
+        text?: string;
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      } | undefined): string => {
+        if (!resp) return '';
+        const direct = typeof resp.text === 'string' ? resp.text.trim() : '';
+        if (direct) return direct;
+        const parts = resp.candidates?.[0]?.content?.parts;
+        if (Array.isArray(parts)) {
+          return parts
+            .map((p) => (typeof p?.text === 'string' ? p.text : ''))
+            .join('\n')
+            .trim();
+        }
+        return '';
+      };
 
-      const reply = response.text?.trim();
+      let reply = '';
+      try {
+        const primaryResp = await ai.models.generateContent({
+          model: 'gemini-3.5-flash-lite',
+          contents,
+          config: {
+            systemInstruction: SYSTEM_INSTRUCTION,
+            thinkingConfig: {
+              thinkingLevel: ThinkingLevel.MINIMAL,
+            },
+          },
+        });
+        reply = extractReplyText(primaryResp);
+      } catch (primaryErr) {
+        const msg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+        if (/API_KEY_INVALID|PERMISSION_DENIED|403|401|RESOURCE_EXHAUSTED|429/i.test(msg)) {
+          throw primaryErr;
+        }
+        console.warn('[API /api/assistant/chat] Primary model failed, retrying fallback:', msg);
+      }
+
+      if (!reply) {
+        const fallbackResp = await ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents,
+          config: {
+            systemInstruction: SYSTEM_INSTRUCTION,
+            thinkingConfig: {
+              thinkingLevel: ThinkingLevel.LOW,
+            },
+          },
+        });
+        reply = extractReplyText(fallbackResp);
+      }
+
       if (!reply) {
         res.status(502).json({
           error: 'O assistente retornou uma resposta vazia. Tente reformular sua pergunta.',
@@ -358,7 +331,7 @@ async function startServer() {
     }
   });
 
-  // Server-side AI Product Draft endpoint: fast structured JSON + parallel time-boxed grounded photo resolution
+  // Server-side AI Product Draft endpoint: fast ~1s structured JSON with gemini-3.5-flash-lite
   app.post('/api/products/ai-draft', async (req, res) => {
     try {
       const body = req.body as { query?: unknown };
@@ -383,9 +356,10 @@ async function startServer() {
       }
 
       const structuredPrompt = `Você é um especialista técnico brasileiro em estética automotiva da Edu Estética Automotiva.
-Preencha a ficha técnica REAL e COMPLETA em Português do Brasil para o produto de estética automotiva pedido pelo detailer: "${query}".
+Preencha a ficha técnica REAL e COMPLETA em Português do Brasil para QUALQUER produto de QUALQUER marca pedido pelo usuário: "${query}".
 Regras obrigatórias:
-- Baseie-se nas especificações reais do fabricante no Brasil (Vonixx, Protelim, Easytech, Kers, Cadillac, Autoamerica, Lincoln, Finisher, CarPro, Koch-Chemie, etc.).
+- Aceite QUALQUER marca nacional ou importada (ex: Meguiar's, 3M, CarPro, Koch-Chemie, Mothers, Sonax, Gyeon, Soft99, Rupes, Menzerna, Wurth, Sandet, Rodabrill, Luxcar, Pérola, Proauto, Nobrecar, Alcance, Vintex, Protelim, Easytech, Kers, Cadillac, Autoamerica, Lincoln, Finisher, Vonixx, ou qualquer outra marca digitada).
+- NUNCA substitua ou force a marca "Vonixx" se o usuário pediu outra marca ou produto de outro fabricante. Respeite exatamente a marca real do produto pedido.
 - areaId deve ser exatamente um de: caixa-de-roda, pneus, lataria, motor, vidros, plasticos-internos, couro, extratora.
 - phType deve ser exatamente um de: neutro, alcalino, acido, acabamento.
 - packageType deve ser exatamente um de: gallon, bottle, spray, tin.
@@ -394,26 +368,25 @@ Regras obrigatórias:
 - Em dilution, informe a diluição real do fabricante (ou "Pronto Uso").
 - Em role, dê uma dica prática e segura de oficina (nunca misturar ácido com alcalino, nunca aplicar sob sol ou motor quente).`;
 
-      // Single combined Gemini call with Google Search grounding + structured JSON output
       let structuredResp;
       try {
         structuredResp = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model: 'gemini-3.5-flash-lite',
           contents: structuredPrompt,
           config: {
-            tools: [{ googleSearch: {} }],
             responseMimeType: 'application/json',
             responseSchema: PRODUCT_DRAFT_SCHEMA,
             thinkingConfig: {
-              thinkingLevel: ThinkingLevel.LOW,
+              thinkingLevel: ThinkingLevel.MINIMAL,
             },
           },
         });
-      } catch (combinedErr) {
-        console.warn(
-          '[API /api/products/ai-draft] Combined search+schema retry without tools:',
-          combinedErr instanceof Error ? combinedErr.message : String(combinedErr)
-        );
+      } catch (primaryErr) {
+        const msg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+        if (/API_KEY_INVALID|PERMISSION_DENIED|403|401|RESOURCE_EXHAUSTED|429/i.test(msg)) {
+          throw primaryErr;
+        }
+        console.warn('[API /api/products/ai-draft] Falling back to gemini-4-hydrogen:', msg);
         structuredResp = await ai.models.generateContent({
           model: 'gemini-4-hydrogen',
           contents: structuredPrompt,
@@ -425,16 +398,6 @@ Regras obrigatórias:
             },
           },
         });
-      }
-
-      const groundedUrls: string[] = [];
-      const chunks =
-        structuredResp.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
-      for (const chunk of chunks) {
-        const uri = (chunk as { web?: { uri?: string } })?.web?.uri;
-        if (typeof uri === 'string' && uri.trim()) {
-          groundedUrls.push(uri.trim());
-        }
       }
 
       const rawJsonText = structuredResp.text?.trim();
@@ -445,33 +408,31 @@ Regras obrigatórias:
         return;
       }
 
-      const parsedProduct = JSON.parse(rawJsonText) as Record<string, unknown>;
+      let parsedProduct: Record<string, unknown>;
+      try {
+        parsedProduct = JSON.parse(rawJsonText) as Record<string, unknown>;
+      } catch {
+        const match = rawJsonText.match(/\{[\s\S]*\}/);
+        if (!match) {
+          res.status(502).json({
+            error: 'A IA retornou um formato inesperado. Tente novamente informando marca e nome do produto.',
+          });
+          return;
+        }
+        parsedProduct = JSON.parse(match[0]) as Record<string, unknown>;
+      }
+
       const brand = typeof parsedProduct.brand === 'string' ? parsedProduct.brand : '';
       const name = typeof parsedProduct.name === 'string' ? parsedProduct.name : query;
 
-      // Resolve product photo (local matched photo first, then fast parallel og:image extraction from grounded pages)
-      let imagePath = '';
-      let imageSourceUrl: string | undefined;
-      let imageFound = false;
-
       const localMatch = findLocalMatchingImage(brand, name);
-      if (localMatch) {
-        imagePath = localMatch;
-        imageFound = true;
-      } else if (groundedUrls.length > 0) {
-        const resolvedPhoto = await tryResolveProductPhotoFromUrls(groundedUrls);
-        if (resolvedPhoto) {
-          imagePath = resolvedPhoto.imagePath;
-          imageSourceUrl = resolvedPhoto.imageSourceUrl;
-          imageFound = true;
-        }
-      }
+      const imagePath = localMatch ?? '';
+      const imageFound = Boolean(localMatch);
 
       res.json({
         product: {
           ...parsedProduct,
           imagePath,
-          imageSourceUrl,
         },
         imageFound,
       });

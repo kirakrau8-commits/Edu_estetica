@@ -5,9 +5,7 @@ import {
 } from '../data/vonixxDatabase';
 import {
   PackageType,
-  PRO_BRANDS,
   ProAreaId,
-  ProBrandName,
   ProDetailerProduct,
 } from '../data/proDetailerCatalog';
 import { StockStatus } from '../data/workshopData';
@@ -154,7 +152,7 @@ export function packageTypeToBottleShape(
 
 export function createEmptyCustomProductDraft(): CustomProductDraft {
   return {
-    brand: 'Vonixx',
+    brand: '',
     name: '',
     volume: '500ml',
     isGallon5L: false,
@@ -204,7 +202,7 @@ export function normalizeAiProductPayload(
   const rawBrand =
     typeof obj.brand === 'string' && obj.brand.trim()
       ? obj.brand.trim().slice(0, 40)
-      : 'Vonixx';
+      : 'Marca Própria';
   const rawName =
     typeof obj.name === 'string' && obj.name.trim()
       ? obj.name.trim().slice(0, 80)
@@ -407,16 +405,12 @@ export function customProductToVonixxItem(
   };
 }
 
-export interface ExtendedProDetailerProduct extends ProDetailerProduct {
+export interface ExtendedProDetailerProduct
+  extends Omit<ProDetailerProduct, 'brand'> {
+  brand: string;
   isCustom?: boolean;
   addedByAi?: boolean;
   displayBrand?: string;
-}
-
-function coerceProBrand(brand: string): ProBrandName {
-  const norm = normalizeSearchText(brand);
-  const matched = PRO_BRANDS.find((b) => normalizeSearchText(b) === norm);
-  return matched ?? 'Vonixx';
 }
 
 export function customProductToProItem(
@@ -425,7 +419,7 @@ export function customProductToProItem(
   return {
     id: cp.id,
     areaId: cp.areaId,
-    brand: coerceProBrand(cp.brand),
+    brand: cp.brand,
     displayBrand: cp.brand,
     name: cp.name,
     volume: cp.volume,

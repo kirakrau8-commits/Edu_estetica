@@ -115,3 +115,49 @@ test('custom product adapts identically to VonixxCatalogItem and ProDetailerProd
   assert.equal(merged2.length, 1);
   assert.equal(merged2[0].id, duplicate.id);
 });
+
+test('supports ANY non-Vonixx brand without coercing to Vonixx and exposes it in dynamic brand filters', async () => {
+  const { filterProCatalog, getAvailableProBrands } = await import('./proCatalogLogic');
+
+  const emptyDraft = createEmptyCustomProductDraft();
+  assert.equal(emptyDraft.brand, '');
+
+  const draft = normalizeAiProductPayload(
+    {
+      brand: "Meguiar's",
+      name: 'Gold Class Shampoo',
+      volume: '473ml',
+      areaId: 'lataria',
+      phType: 'neutro',
+      dilution: '1:128',
+      quickAction: 'Shampoo condicionador que limpa e realça o brilho',
+      whereToUse: 'Pintura automotiva',
+      role: 'Lubrificação premium para lavagem segura.',
+    },
+    "Meguiar's Gold Class Shampoo"
+  );
+
+  const finalized = finalizeCustomProduct(draft);
+  const proItem = customProductToProItem(finalized);
+  const vonixxItem = customProductToVonixxItem(finalized);
+
+  assert.equal(proItem.brand, "Meguiar's");
+  assert.equal(proItem.displayBrand, "Meguiar's");
+  assert.equal(vonixxItem.brand, "Meguiar's");
+  assert.equal(vonixxItem.name, "Meguiar's Gold Class Shampoo");
+
+  const brands = getAvailableProBrands([proItem]);
+  assert.ok(brands.includes("Meguiar's"));
+
+  const onlyMeguiars = filterProCatalog([proItem], {
+    areaId: 'todas',
+    brand: "Meguiar's",
+  });
+  assert.equal(onlyMeguiars.length, 1);
+
+  const onlyVonixx = filterProCatalog([proItem], {
+    areaId: 'todas',
+    brand: 'Vonixx',
+  });
+  assert.equal(onlyVonixx.length, 0);
+});

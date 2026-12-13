@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Sparkles,
@@ -38,10 +38,43 @@ interface AddProductAiModalProps {
 }
 
 const EXAMPLE_PROMPTS = [
-  'Vonixx Makker 500ml',
-  'Easytech Melancia Shampoo 5L',
-  'Protelim Limpa Couro 500ml',
-  'CarPro IronX Descontaminante Ferroso',
+  "Meguiar's Gold Class Shampoo 473ml",
+  '3M Auto Brilho 500ml',
+  'CarPro IronX 500ml',
+  'Koch-Chemie Green Star 1L',
+  'Protelim Multi Ecco 5L',
+  'Easytech Melancia 5L',
+];
+
+const SUGGESTED_BRANDS = [
+  '3M',
+  'Alcance',
+  'Autoamerica',
+  'Cadillac',
+  'CarPro',
+  'Easytech',
+  'Finisher',
+  'Gyeon',
+  'Kers',
+  'Koch-Chemie',
+  'Lincoln',
+  'Luxcar',
+  "Meguiar's",
+  'Menzerna',
+  'Mothers',
+  'Nobrecar',
+  'Pérola',
+  'Proauto',
+  'Protelim',
+  'Rodabrill',
+  'Rupes',
+  'Sandet',
+  'Soft99',
+  'Sonax',
+  'Vintex',
+  'Vonixx',
+  'Wurth',
+  'Zacs',
 ];
 
 function compressImageFileToDataUrl(file: File): Promise<string> {
@@ -86,6 +119,7 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiFilledNotice, setAiFilledNotice] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<string[]>([]);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -96,8 +130,33 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
       if (!initialPrompt) {
         setDraft(createEmptyCustomProductDraft());
       }
+    } else if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      setAiLoading(false);
     }
   }, [isOpen, initialPrompt]);
+
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !aiLoading) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, aiLoading, onClose]);
 
   if (!isOpen || typeof document === 'undefined') {
     return null;
@@ -106,6 +165,13 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
   const handleGenerateWithAi = async (customQuery?: string) => {
     const query = (customQuery ?? aiQuery).trim();
     if (!query || aiLoading) return;
+
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const timeoutId = window.setTimeout(() => controller.abort(), 25000);
 
     setAiQuery(query);
     setAiLoading(true);
@@ -118,7 +184,23 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query }),
+        signal: controller.signal,
       });
+
+      if (res.status === 404 || res.status === 405) {
+        setAiError(
+          'O preenchimento automático por IA precisa do servidor do app ativo (no GitHub Pages estático não há servidor de IA). Preencha os campos abaixo para salvar normalmente.'
+        );
+        return;
+      }
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        setAiError(
+          'O servidor de IA não está disponível neste endereço. Você pode preencher os dados abaixo e salvar normalmente.'
+        );
+        return;
+      }
 
       const data = (await res.json().catch(() => ({}))) as {
         product?: unknown;
@@ -134,18 +216,34 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
         return;
       }
 
-      const normalized = normalizeAiProductPayload(data.product, query);
-      setDraft(normalized);
-      setAiFilledNotice(
-        data.imageFound
-          ? 'Ficha técnica completa e foto do produto encontradas pela IA! Confira e salve.'
-          : 'Ficha técnica completa preenchida pela IA! Você pode salvar assim ou anexar uma foto do celular.'
-      );
-    } catch {
-      setAiError(
-        'Erro de conexão com o servidor da IA. Verifique sua internet ou preencha os campos manualmente.'
-      );
+      try {
+        const normalized = normalizeAiProductPayload(data.product, query);
+        setDraft(normalized);
+        setAiFilledNotice(
+          data.imageFound
+            ? 'Ficha técnica completa e foto do produto encontradas pela IA! Confira e salve.'
+            : 'Ficha técnica completa preenchida pela IA! Você pode salvar assim ou anexar uma foto do celular.'
+        );
+      } catch {
+        setAiError(
+          'A IA retornou dados incompletos para esse produto. Tente informar marca e nome ou preencha abaixo.'
+        );
+      }
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setAiError(
+          'A pesquisa da IA demorou mais que o esperado. Tente novamente em instantes ou preencha abaixo.'
+        );
+      } else {
+        setAiError(
+          'Erro de conexão com o servidor da IA. Verifique sua internet ou preencha os campos manualmente.'
+        );
+      }
     } finally {
+      window.clearTimeout(timeoutId);
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setAiLoading(false);
     }
   };
@@ -221,15 +319,19 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
       aria-modal="true"
       aria-labelledby="add-product-ai-title"
       data-testid="add-product-ai-modal"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
-      onClick={onClose}
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-3 sm:p-5 overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !aiLoading) {
+          onClose();
+        }
+      }}
     >
       <div
         className="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl bg-[#111115] border border-[#27272a] shadow-2xl text-zinc-100 my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="sticky top-0 z-20 px-5 py-4 bg-[#111115]/95 backdrop-blur-md border-b border-[#27272a] flex items-center justify-between gap-3">
+        <div className="sticky top-0 z-20 px-5 py-4 bg-[#111115] border-b border-[#27272a] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center shrink-0">
               <PackagePlus className="w-4 h-4 text-blue-400" />
@@ -239,10 +341,10 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
                 id="add-product-ai-title"
                 className="text-base sm:text-lg font-extrabold text-white truncate"
               >
-                Adicionar Novo Produto com IA
+                Novo Produto com IA
               </h2>
               <p className="text-xs text-zinc-400 truncate">
-                Peça para a IA preencher pH, diluição, modo de uso e imagem — salva direto em Produtos e Estoque
+                Qualquer produto de qualquer marca (Meguiar&apos;s, 3M, CarPro, Protelim, Easytech, Vonixx, Sandet...)
               </p>
             </div>
           </div>
@@ -259,10 +361,17 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
 
         <div className="p-5 space-y-5">
           {/* AI Quick Prompt Section */}
-          <div className="p-4 rounded-xl bg-gradient-to-br from-blue-600/12 via-[#14141a] to-cyan-500/8 border border-blue-500/35 space-y-3">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              void handleGenerateWithAi();
+            }}
+            className="p-4 rounded-xl bg-gradient-to-br from-blue-600/12 via-[#14141a] to-cyan-500/8 border border-blue-500/35 space-y-3"
+          >
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-blue-300">
               <Sparkles className="w-4 h-4 shrink-0" />
-              <span>1. Peça para a IA adicionar qualquer produto automaticamente</span>
+              <span>1. Peça para a IA adicionar qualquer produto de qualquer marca</span>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2">
@@ -270,22 +379,15 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
                 type="text"
                 value={aiQuery}
                 onChange={(e) => setAiQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleGenerateWithAi();
-                  }
-                }}
                 disabled={aiLoading}
                 data-testid="ai-product-prompt-input"
                 aria-label="Nome ou pedido do produto para a IA preencher"
-                placeholder='Ex: "Vonixx Makker 500ml", "Protelim Multi Ecco 5L", "CarPro Perl"...'
+                placeholder={`Ex: "Meguiar's Gold Class", "3M Auto Brilho", "Koch-Chemie Green Star", "Sandet"...`}
                 className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-[#27272a] focus:border-blue-500 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
               />
               <button
-                type="button"
+                type="submit"
                 disabled={aiLoading || !aiQuery.trim()}
-                onClick={() => handleGenerateWithAi()}
                 data-testid="ai-product-fill-btn"
                 className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-xs sm:text-sm font-extrabold text-white transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
               >
@@ -310,7 +412,9 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
                   key={ex}
                   type="button"
                   disabled={aiLoading}
-                  onClick={() => handleGenerateWithAi(ex)}
+                  onClick={() => {
+                    void handleGenerateWithAi(ex);
+                  }}
                   className="px-2.5 py-1 rounded-lg bg-[#09090b]/90 border border-[#27272a] hover:border-blue-500/60 text-[11px] font-semibold text-zinc-300 hover:text-white whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
                 >
                   {ex}
@@ -338,10 +442,10 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
                 <span>{aiError}</span>
               </div>
             )}
-          </div>
+          </form>
 
           {/* Live Preview + Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {/* Live Preview Card + Image Controls */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-4 rounded-xl bg-[#09090b] border border-[#27272a]">
               <div className="md:col-span-5 space-y-2.5">
@@ -389,7 +493,8 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
                 </div>
 
                 <input
-                  type="url"
+                  type="text"
+                  inputMode="url"
                   value={draft.imagePath.startsWith('data:') ? '' : draft.imagePath}
                   onChange={(e) =>
                     setDraft((prev) => ({ ...prev, imagePath: e.target.value.trim() }))
@@ -415,7 +520,7 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, name: e.target.value }))
                     }
-                    placeholder="Ex: Makker, Multi Ecco, IronX..."
+                    placeholder="Ex: Gold Class, Auto Brilho, IronX, Green Star..."
                     className="w-full px-3 py-2 rounded-lg bg-[#18181b] border border-[#27272a] text-xs sm:text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
                   />
                 </div>
@@ -425,18 +530,24 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
                     htmlFor="custom-prod-brand"
                     className="block text-[11px] font-bold text-zinc-400 mb-1"
                   >
-                    Marca *
+                    Marca (qualquer marca) *
                   </label>
                   <input
                     id="custom-prod-brand"
                     type="text"
+                    list="any-brand-suggestions"
                     value={draft.brand}
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, brand: e.target.value }))
                     }
-                    placeholder="Ex: Vonixx, Protelim, Easytech..."
+                    placeholder="Ex: Meguiar's, 3M, CarPro, Protelim, Sandet..."
                     className="w-full px-3 py-2 rounded-lg bg-[#18181b] border border-[#27272a] text-xs sm:text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
                   />
+                  <datalist id="any-brand-suggestions">
+                    {SUGGESTED_BRANDS.map((brand) => (
+                      <option key={brand} value={brand} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div>

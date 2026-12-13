@@ -181,7 +181,7 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Filtrar produto no estoque"
-            placeholder='Buscar produto no estoque (ex: "V-Floc", "Delet", "Prizm")...'
+            placeholder={`Buscar produto ou marca no estoque (ex: "Meguiar's", "3M", "Protelim", "V-Floc")...`}
             className="w-full pl-10 pr-9 py-2.5 rounded-lg bg-[#09090b] border border-[#27272a] text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
           />
           {search && (
@@ -255,11 +255,16 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
                   </div>
                   {item.isCustom && (
                     <div className="flex flex-wrap items-center gap-1.5 mt-0.5 mb-0.5">
+                      {item.brand && (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-[10px] font-extrabold uppercase tracking-wide text-zinc-200">
+                          {item.brand}
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-[10px] font-bold text-blue-300">
                         {item.addedByAi ? (
                           <>
                             <Sparkles className="w-2.5 h-2.5" />
-                            <span>Adicionado pela IA</span>
+                            <span>IA</span>
                           </>
                         ) : (
                           <span>Personalizado</span>

@@ -1,8 +1,8 @@
 import {
+  PRO_BRANDS,
   PRO_CATALOG_AREAS,
   PRO_DETAILER_CATALOG,
   ProAreaId,
-  ProBrandName,
   ProDetailerProduct,
 } from '../data/proDetailerCatalog';
 
@@ -13,9 +13,14 @@ const normalizeText = (value: string): string =>
     .toLowerCase()
     .trim();
 
+export type ProDetailerProductLike = Omit<ProDetailerProduct, 'brand'> & {
+  brand: string;
+  displayBrand?: string;
+};
+
 export interface ProCatalogFilterOptions {
   areaId: ProAreaId | 'todas';
-  brand: ProBrandName | 'Todas';
+  brand: string;
   onlyGallons5L?: boolean;
   onlySocialHits?: boolean;
   query?: string;
@@ -43,17 +48,47 @@ export function buildYouTubeReviewUrl(brand: string, productName: string): strin
   )}`;
 }
 
-export function filterProCatalog(
-  products: ProDetailerProduct[],
+export function getAvailableProBrands(
+  products: ProDetailerProductLike[]
+): string[] {
+  const seen = new Set<string>();
+  const brands: string[] = [];
+
+  for (const base of PRO_BRANDS) {
+    const key = normalizeText(base);
+    if (!seen.has(key)) {
+      seen.add(key);
+      brands.push(base);
+    }
+  }
+
+  for (const item of products) {
+    const raw = (item.displayBrand || item.brand || '').trim();
+    if (!raw) continue;
+    const key = normalizeText(raw);
+    if (!seen.has(key)) {
+      seen.add(key);
+      brands.push(raw);
+    }
+  }
+
+  return brands;
+}
+
+export function filterProCatalog<T extends ProDetailerProductLike>(
+  products: T[],
   options: ProCatalogFilterOptions
-): ProDetailerProduct[] {
+): T[] {
   const q = normalizeText(options.query ?? '');
+  const selectedBrandNorm =
+    options.brand !== 'Todas' ? normalizeText(options.brand) : '';
 
   return products.filter((item) => {
+    const itemBrand = item.displayBrand || item.brand;
     if (options.areaId !== 'todas' && item.areaId !== options.areaId) {
       return false;
     }
-    if (options.brand !== 'Todas' && item.brand !== options.brand) {
+    if (selectedBrandNorm && normalizeText(itemBrand) !== selectedBrandNorm) {
       return false;
     }
     if (options.onlyGallons5L && !item.isGallon5L) {
@@ -65,7 +100,7 @@ export function filterProCatalog(
     if (q.length > 0) {
       const areaMeta = PRO_CATALOG_AREAS.find((a) => a.id === item.areaId);
       const haystack = normalizeText(
-        `${item.brand} ${item.name} ${item.volume} ${item.quickAction} ${item.proTip} ${
+        `${itemBrand} ${item.name} ${item.volume} ${item.quickAction} ${item.proTip} ${
           item.socialReason ?? ''
         } ${areaMeta?.label ?? ''}`
       );
@@ -100,10 +135,12 @@ export interface ProCatalogStats {
 }
 
 export function getProCatalogStats(
-  products: ProDetailerProduct[] = PRO_DETAILER_CATALOG
+  products: ProDetailerProductLike[] = PRO_DETAILER_CATALOG
 ): ProCatalogStats {
   const areas = new Set(products.map((p) => p.areaId));
-  const brands = new Set(products.map((p) => p.brand));
+  const brands = new Set(
+    products.map((p) => normalizeText(p.displayBrand || p.brand))
+  );
   return {
     totalProducts: products.length,
     totalAreas: areas.size,

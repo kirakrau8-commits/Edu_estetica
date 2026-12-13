@@ -323,6 +323,7 @@ export function filterProductsCatalog(
 
     const fields = [
       item.name,
+      (item as { brand?: string }).brand ?? '',
       item.quickAction,
       item.role,
       item.whereToUse,

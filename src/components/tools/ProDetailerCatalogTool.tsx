@@ -11,15 +11,14 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  PRO_BRANDS,
   PRO_CATALOG_AREAS,
   PRO_DETAILER_CATALOG,
   ProAreaId,
-  ProBrandName,
 } from '../../data/proDetailerCatalog';
 import { PhType } from '../../data/vonixxDatabase';
 import {
   filterProCatalog,
+  getAvailableProBrands,
   getProCatalogStats,
 } from '../../utils/proCatalogLogic';
 import {
@@ -64,7 +63,7 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
   onDeleteCustomProduct,
 }) => {
   const [selectedArea, setSelectedArea] = useState<ProAreaId | 'todas'>(initialArea);
-  const [selectedBrand, setSelectedBrand] = useState<ProBrandName | 'Todas'>('Todas');
+  const [selectedBrand, setSelectedBrand] = useState<string>('Todas');
   const [onlyGallons5L, setOnlyGallons5L] = useState<boolean>(false);
   const [onlySocialHits, setOnlySocialHits] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -73,6 +72,11 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
     const customItems = customProducts.map(customProductToProItem);
     return [...customItems, ...PRO_DETAILER_CATALOG];
   }, [customProducts]);
+
+  const availableBrands = useMemo(
+    () => getAvailableProBrands(allProducts),
+    [allProducts]
+  );
 
   const stats = useMemo(() => getProCatalogStats(allProducts), [allProducts]);
 
@@ -129,7 +133,7 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
               <span>Catálogo Pro BR — Galões 5L &amp; Sucessos dos Detailers</span>
             </h2>
             <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-3xl">
-              De 5 a 6 referências reais usadas por estéticas automotivas em cada área do carro (Vonixx, Protelim, Easytech, Kers, Cadillac, Autoamerica, Finisher e Lincoln) com fotos reais, selo de sucesso nas redes e atalho direto para Google Preços e Reviews no YouTube.
+              Referências reais usadas por estéticas automotivas em cada área do carro (Vonixx, Protelim, Easytech, Kers, Cadillac, Autoamerica, Finisher, Lincoln e qualquer outra marca que você cadastrar com IA) com fotos, Google Preços e Reviews no YouTube.
             </p>
           </div>
 
@@ -302,9 +306,9 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
                 : 'bg-[#18181b] border border-[#27272a] text-zinc-400 hover:text-zinc-100'
             }`}
           >
-            Todas (8)
+            Todas ({availableBrands.length})
           </button>
-          {PRO_BRANDS.map((brand) => {
+          {availableBrands.map((brand) => {
             const active = selectedBrand === brand;
             return (
               <button

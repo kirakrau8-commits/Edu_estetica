@@ -1310,6 +1310,7 @@ export default function App() {
         <WorkbenchAiChat
           mode="floating"
           workshopMode={workshopMode}
+          customProducts={customProducts}
           onAddCustomProduct={handleAddCustomProduct}
           onOpenInventory={() => handleSelectView('inventory')}
         />

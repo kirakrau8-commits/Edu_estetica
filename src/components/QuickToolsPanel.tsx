@@ -606,6 +606,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             <WorkbenchAiChat
               mode="page"
               workshopMode={workshopMode}
+              customProducts={customProducts}
               onAddCustomProduct={onAddCustomProduct}
               onOpenInventory={onNavigateToInventory}
             />
@@ -797,7 +798,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                           : 'text-zinc-400 hover:text-zinc-100'
                       }`}
                     >
-                      Linha Vonixx ({allVonixxCatalog.length})
+                      Vonixx &amp; Outras Marcas ({allVonixxCatalog.length})
                     </button>
                     <button
                       type="button"
@@ -858,7 +859,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                         value={catalogSearch}
                         onChange={(e) => setCatalogSearch(e.target.value)}
                         aria-label="Filtrar produto por nome ou função"
-                        placeholder='Ex: "plástico", "pneu", "vidro", "v-floc", "couro"...'
+                        placeholder={`Ex: "Meguiar's", "3M", "CarPro", "pneu", "vidro", "v-floc"...`}
                         className="w-full pl-10 pr-9 py-2.5 rounded-lg bg-[#09090b] border border-[#27272a] text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
                       />
                       {catalogSearch && (
@@ -947,6 +948,11 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                               </div>
                               {item.isCustom && (
                                 <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                  {item.brand && (
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-[10px] font-extrabold uppercase tracking-wide text-zinc-200">
+                                      {item.brand}
+                                    </span>
+                                  )}
                                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-[10px] font-bold text-blue-300">
                                     {item.addedByAi ? 'Adicionado pela IA' : 'Personalizado'}
                                   </span>

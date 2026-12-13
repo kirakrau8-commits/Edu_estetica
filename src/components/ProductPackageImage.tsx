@@ -41,11 +41,17 @@ export const ProductPackageImage: React.FC<ProductPackageImageProps> = ({
 
   const showFallback = hasError || !src || !src.trim();
   const lightPhoto = !showFallback && isLightBackdropUrl(src);
-  const shortBrand = brand.toUpperCase().slice(0, 14);
-  const words = productName.replace(new RegExp(`^${brand}\\s*`, 'i'), '').trim().split(/\s+/);
-  const line1 = (words.slice(0, 2).join(' ') || productName).slice(0, 15).toUpperCase();
+  const safeBrand = typeof brand === 'string' ? brand : '';
+  const safeName = typeof productName === 'string' ? productName : '';
+  const shortBrand = safeBrand.toUpperCase().slice(0, 14);
+  const escapedBrand = safeBrand.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const cleanedName = escapedBrand
+    ? safeName.replace(new RegExp(`^${escapedBrand}\\s*`, 'i'), '').trim()
+    : safeName.trim();
+  const words = (cleanedName || safeName).split(/\s+/).filter(Boolean);
+  const line1 = (words.slice(0, 2).join(' ') || safeName).slice(0, 15).toUpperCase();
   const line2 = words.slice(2, 4).join(' ').slice(0, 15).toUpperCase();
-  const safeId = `${brand}-${productName}`.replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
+  const safeId = `${safeBrand}-${safeName}`.replace(/[^a-zA-Z0-9]/g, '').slice(0, 24) || 'pkg';
 
   const renderFallbackSvg = () => (
     <svg

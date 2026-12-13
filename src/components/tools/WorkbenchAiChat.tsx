@@ -10,6 +10,8 @@ import {
   Loader2,
   PackageCheck,
   CheckCircle2,
+  RotateCcw,
+  Database,
 } from 'lucide-react';
 import {
   CustomDetailingProduct,
@@ -17,6 +19,11 @@ import {
   finalizeCustomProduct,
   normalizeAiProductPayload,
 } from '../../utils/customProductsLogic';
+import {
+  answerFromLocalKnowledgeBase,
+  isBackendUnavailableResponse,
+  normalizeChatHistoryForApi,
+} from '../../utils/assistantLogic';
 import { ProductPackageImage } from '../ProductPackageImage';
 
 export interface ChatMsg {
@@ -24,11 +31,13 @@ export interface ChatMsg {
   role: 'user' | 'assistant';
   text: string;
   isError?: boolean;
+  isLocalFallback?: boolean;
+  retryPrompt?: string;
   addedProduct?: CustomDetailingProduct;
 }
 
 const STARTER_QUESTIONS = [
-  'Adiciona o produto Vonixx Makker 500ml no estoque',
+  "Adiciona o Meguiar's Gold Class 473ml no estoque",
   'Posso misturar V-Mol com Izer no mesmo borrifador?',
   'Como tirar chuva ácida de retrovisor sem risco?',
   'Qual diluição do Sintra Pro para limpar forro de teto?',
@@ -37,13 +46,17 @@ const STARTER_QUESTIONS = [
 interface WorkbenchAiChatProps {
   mode: 'page' | 'floating';
   workshopMode?: boolean;
+  customProducts?: CustomDetailingProduct[];
   onAddCustomProduct?: (product: CustomDetailingProduct) => void;
   onOpenInventory?: () => void;
 }
 
+const FETCH_TIMEOUT_MS = 25000;
+
 export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
   mode,
   workshopMode = false,
+  customProducts = [],
   onAddCustomProduct,
   onOpenInventory,
 }) => {
@@ -52,13 +65,23 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Fala, detailer! Sou o Assistente Rápido de Bancada da Edu Estética Automotiva. Pergunte sobre combinações seguras e diluições — ou peça para eu cadastrar qualquer produto novo (ex: "Adiciona o produto Vonixx Makker 500ml no estoque") que já salvo com ficha completa e imagem!',
+      text: 'Fala, detailer! Sou o Assistente Rápido de Bancada da Edu Estética Automotiva. Pergunte sobre combinações seguras e diluições de qualquer marca — ou peça para eu cadastrar qualquer produto novo (ex: "Adiciona o 3M Auto Brilho 500ml no estoque") que já salvo com ficha completa e imagem!',
     },
   ]);
   const [input, setInput] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [loadingLabel, setLoadingLabel] = useState<string>('Consultando base técnica...');
   const scrollRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -76,14 +99,16 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
       text: trimmed,
     };
 
-    const historyPayload = messages
-      .filter((m) => m.id !== 'welcome' && !m.isError)
-      .slice(-8)
-      .map((m) => ({ role: m.role, text: m.text }));
+    const historyPayload = normalizeChatHistoryForApi(messages, 8);
 
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setLoading(true);
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const timeoutId = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
     const addIntent = detectAddProductIntent(trimmed);
 
@@ -94,15 +119,31 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ query: addIntent.productQuery }),
+          signal: controller.signal,
         });
 
+        const contentType = res.headers.get('content-type');
         const data = (await res.json().catch(() => ({}))) as {
           product?: unknown;
           imageFound?: boolean;
           error?: string;
         };
 
-        if (!res.ok || !data.product) {
+        if (!mountedRef.current) return;
+
+        if (isBackendUnavailableResponse(res.status, contentType, Boolean(data.error))) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `e-${Date.now()}`,
+              role: 'assistant',
+              text:
+                'O preenchimento automático por IA precisa do servidor ativo (esta versão está rodando em modo offline/estático). Você pode cadastrar o produto manualmente clicando em "+ Adicionar Produto" na aba Produtos ou Estoque.',
+              isError: true,
+              retryPrompt: trimmed,
+            },
+          ]);
+        } else if (!res.ok || !data.product) {
           setMessages((prev) => [
             ...prev,
             {
@@ -110,8 +151,9 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
               role: 'assistant',
               text:
                 data.error ||
-                'Não foi possível cadastrar o produto pela IA agora. Tente novamente ou use o botão "+ Adicionar Produto (IA)" em Produtos/Estoque.',
+                'Não foi possível cadastrar o produto pela IA agora. Tente novamente ou use o botão "+ Adicionar Produto" em Produtos/Estoque.',
               isError: true,
+              retryPrompt: trimmed,
             },
           ]);
         } else {
@@ -132,18 +174,23 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
           ]);
         }
       } catch {
+        if (!mountedRef.current) return;
         setMessages((prev) => [
           ...prev,
           {
             id: `e-${Date.now()}`,
             role: 'assistant',
-            text: 'Erro de conexão ao cadastrar produto pela IA. Verifique sua internet e tente novamente.',
+            text: 'Tempo esgotado ou sem conexão ao cadastrar o produto pela IA. Tente novamente ou cadastre manualmente em Produtos/Estoque.',
             isError: true,
+            retryPrompt: trimmed,
           },
         ]);
       } finally {
-        setLoading(false);
-        setLoadingLabel('Consultando base técnica...');
+        window.clearTimeout(timeoutId);
+        if (mountedRef.current) {
+          setLoading(false);
+          setLoadingLabel('Consultando base técnica...');
+        }
       }
       return;
     }
@@ -157,14 +204,38 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
           message: trimmed,
           history: historyPayload,
         }),
+        signal: controller.signal,
       });
 
+      const contentType = res.headers.get('content-type');
       const data = (await res.json().catch(() => ({}))) as {
         reply?: string;
         error?: string;
       };
 
-      if (!res.ok || !data.reply) {
+      if (!mountedRef.current) return;
+
+      if (res.ok && data.reply) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            text: data.reply!,
+          },
+        ]);
+      } else if (isBackendUnavailableResponse(res.status, contentType, Boolean(data.error))) {
+        const localReply = answerFromLocalKnowledgeBase(trimmed, customProducts);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `local-${Date.now()}`,
+            role: 'assistant',
+            text: localReply,
+            isLocalFallback: true,
+          },
+        ]);
+      } else {
         setMessages((prev) => [
           ...prev,
           {
@@ -174,30 +245,28 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
               data.error ||
               'Não foi possível obter resposta do Assistente IA no momento. Tente novamente.',
             isError: true,
-          },
-        ]);
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a-${Date.now()}`,
-            role: 'assistant',
-            text: data.reply!,
+            retryPrompt: trimmed,
           },
         ]);
       }
     } catch {
+      if (!mountedRef.current) return;
+      const localReply = answerFromLocalKnowledgeBase(trimmed, customProducts);
       setMessages((prev) => [
         ...prev,
         {
-          id: `e-${Date.now()}`,
+          id: `local-${Date.now()}`,
           role: 'assistant',
-          text: 'Erro de conexão com o servidor do Assistente IA. Verifique sua conexão e tente novamente.',
-          isError: true,
+          text: localReply,
+          isLocalFallback: true,
+          retryPrompt: trimmed,
         },
       ]);
     } finally {
-      setLoading(false);
+      window.clearTimeout(timeoutId);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -207,11 +276,13 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
   };
 
   const handleClear = () => {
+    abortRef.current?.abort();
+    setLoading(false);
     setMessages([
       {
         id: 'welcome',
         role: 'assistant',
-        text: 'Conversa limpa! Mande sua dúvida técnica ou peça para eu adicionar um novo produto em Produtos e Estoque.',
+        text: 'Conversa limpa! Mande sua dúvida técnica de qualquer marca ou peça para eu adicionar um novo produto em Produtos e Estoque.',
       },
     ]);
   };
@@ -233,7 +304,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
               Assistente Rápido de Bancada (IA)
             </div>
             <div className="text-[11px] text-zinc-400 truncate">
-              Dúvidas técnicas + cadastro automático em Produtos e Estoque
+              Dúvidas técnicas multimarcas + cadastro automático no estoque
             </div>
           </div>
         </div>
@@ -304,7 +375,25 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
                   <span>Aviso do Assistente</span>
                 </div>
               )}
+              {msg.isLocalFallback && (
+                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-400 mb-1.5">
+                  <Database className="w-3 h-3 shrink-0" />
+                  <span>Base Técnica Local do App</span>
+                </div>
+              )}
               <div>{msg.text}</div>
+
+              {msg.retryPrompt && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => sendMessage(msg.retryPrompt!)}
+                  className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-600/70 text-[11px] font-bold text-zinc-100 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3 h-3 shrink-0" />
+                  <span>Tentar novamente</span>
+                </button>
+              )}
 
               {msg.addedProduct && (
                 <div
@@ -384,7 +473,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
           onChange={(e) => setInput(e.target.value)}
           disabled={loading}
           aria-label="Perguntar ou pedir para adicionar produto ao Assistente IA"
-          placeholder='Ex: "Adiciona o Vonixx Makker 500ml" ou tire sua dúvida...'
+          placeholder='Ex: "Adiciona o 3M Auto Brilho 500ml" ou tire sua dúvida...'
           className={`flex-1 min-w-0 px-3.5 ${
             workshopMode ? 'py-3 text-sm' : 'py-2 text-xs sm:text-sm'
           } rounded-xl bg-[#18181b] border border-[#27272a] focus:border-blue-500 text-zinc-100 placeholder:text-zinc-500 focus:outline-none`}
