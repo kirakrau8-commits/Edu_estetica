@@ -8,41 +8,56 @@ import {
   X,
   MessageCircle,
   Loader2,
+  PackageCheck,
+  CheckCircle2,
 } from 'lucide-react';
+import {
+  CustomDetailingProduct,
+  detectAddProductIntent,
+  finalizeCustomProduct,
+  normalizeAiProductPayload,
+} from '../../utils/customProductsLogic';
+import { ProductPackageImage } from '../ProductPackageImage';
 
 export interface ChatMsg {
   id: string;
   role: 'user' | 'assistant';
   text: string;
   isError?: boolean;
+  addedProduct?: CustomDetailingProduct;
 }
 
 const STARTER_QUESTIONS = [
+  'Adiciona o produto Vonixx Makker 500ml no estoque',
   'Posso misturar V-Mol com Izer no mesmo borrifador?',
   'Como tirar chuva ácida de retrovisor sem risco?',
   'Qual diluição do Sintra Pro para limpar forro de teto?',
-  'Posso usar V-Floc no reservatório da extratora?',
 ];
 
 interface WorkbenchAiChatProps {
   mode: 'page' | 'floating';
   workshopMode?: boolean;
+  onAddCustomProduct?: (product: CustomDetailingProduct) => void;
+  onOpenInventory?: () => void;
 }
 
 export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
   mode,
   workshopMode = false,
+  onAddCustomProduct,
+  onOpenInventory,
 }) => {
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Fala, detailer! Sou o Assistente Rápido de Bancada da Edu Estética Automotiva. Pode perguntar sobre combinações seguras de produtos, diluições, substituições sem risco (ex: V-Cut no vidro) ou superfícies sensíveis.',
+      text: 'Fala, detailer! Sou o Assistente Rápido de Bancada da Edu Estética Automotiva. Pergunte sobre combinações seguras e diluições — ou peça para eu cadastrar qualquer produto novo (ex: "Adiciona o produto Vonixx Makker 500ml no estoque") que já salvo com ficha completa e imagem!',
     },
   ]);
   const [input, setInput] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
+  const [loadingLabel, setLoadingLabel] = useState<string>('Consultando base técnica...');
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -70,6 +85,70 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
     setInput('');
     setLoading(true);
 
+    const addIntent = detectAddProductIntent(trimmed);
+
+    if (addIntent.isAddIntent && onAddCustomProduct) {
+      setLoadingLabel(`Pesquisando ficha técnica e imagem de "${addIntent.productQuery}"...`);
+      try {
+        const res = await fetch('/api/products/ai-draft', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: addIntent.productQuery }),
+        });
+
+        const data = (await res.json().catch(() => ({}))) as {
+          product?: unknown;
+          imageFound?: boolean;
+          error?: string;
+        };
+
+        if (!res.ok || !data.product) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `e-${Date.now()}`,
+              role: 'assistant',
+              text:
+                data.error ||
+                'Não foi possível cadastrar o produto pela IA agora. Tente novamente ou use o botão "+ Adicionar Produto (IA)" em Produtos/Estoque.',
+              isError: true,
+            },
+          ]);
+        } else {
+          const draft = normalizeAiProductPayload(data.product, addIntent.productQuery);
+          const finalized = finalizeCustomProduct(draft);
+          onAddCustomProduct(finalized);
+
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `a-${Date.now()}`,
+              role: 'assistant',
+              text: `Pronto! Adicionei ${finalized.brand} ${finalized.name} (${finalized.volume}) na aba Produtos e no seu Controle de Estoque com ficha técnica completa${
+                data.imageFound ? ' e foto do produto' : ' e embalagem estilizada'
+              }.`,
+              addedProduct: finalized,
+            },
+          ]);
+        }
+      } catch {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `e-${Date.now()}`,
+            role: 'assistant',
+            text: 'Erro de conexão ao cadastrar produto pela IA. Verifique sua internet e tente novamente.',
+            isError: true,
+          },
+        ]);
+      } finally {
+        setLoading(false);
+        setLoadingLabel('Consultando base técnica...');
+      }
+      return;
+    }
+
+    setLoadingLabel('Consultando base técnica...');
     try {
       const res = await fetch('/api/assistant/chat', {
         method: 'POST',
@@ -132,7 +211,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
       {
         id: 'welcome',
         role: 'assistant',
-        text: 'Conversa limpa! Mande sua próxima dúvida rápida de bancada sobre produtos, diluições ou segurança química.',
+        text: 'Conversa limpa! Mande sua dúvida técnica ou peça para eu adicionar um novo produto em Produtos e Estoque.',
       },
     ]);
   };
@@ -154,7 +233,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
               Assistente Rápido de Bancada (IA)
             </div>
             <div className="text-[11px] text-zinc-400 truncate">
-              Combinações seguras, diluições e macetes técnicos
+              Dúvidas técnicas + cadastro automático em Produtos e Estoque
             </div>
           </div>
         </div>
@@ -211,7 +290,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
             }`}
           >
             <div
-              className={`max-w-[86%] rounded-xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap ${
+              className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap ${
                 msg.role === 'user'
                   ? 'bg-blue-600 text-white font-medium'
                   : msg.isError
@@ -225,7 +304,61 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
                   <span>Aviso do Assistente</span>
                 </div>
               )}
-              {msg.text}
+              <div>{msg.text}</div>
+
+              {msg.addedProduct && (
+                <div
+                  data-testid="ai-added-product-card"
+                  className="mt-3 p-3 rounded-xl bg-[#09090b] border border-emerald-500/40 space-y-2.5 whitespace-normal"
+                >
+                  <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-400">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Salvo em Produtos e Estoque</span>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <ProductPackageImage
+                      src={msg.addedProduct.imagePath}
+                      brand={msg.addedProduct.brand}
+                      productName={msg.addedProduct.name}
+                      volume={msg.addedProduct.volume}
+                      packageType={msg.addedProduct.packageType}
+                      accentColor={msg.addedProduct.bottleStyle.labelAccent}
+                      variant="thumb"
+                    />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="text-xs font-extrabold text-zinc-100 leading-snug">
+                        {msg.addedProduct.brand} {msg.addedProduct.name}{' '}
+                        <span className="text-zinc-400 font-mono font-normal">
+                          ({msg.addedProduct.volume})
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-mono text-amber-400">
+                        {msg.addedProduct.phLabel} · {msg.addedProduct.dilution}
+                      </div>
+                      <p className="text-[11px] text-zinc-300 leading-snug">
+                        {msg.addedProduct.quickAction}
+                      </p>
+                      <p className="text-[11px] text-zinc-400 leading-snug">
+                        <strong className="text-zinc-300">Onde usar:</strong>{' '}
+                        {msg.addedProduct.whereToUse}
+                      </p>
+                    </div>
+                  </div>
+                  {onOpenInventory && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isFloating) setDrawerOpen(false);
+                        onOpenInventory();
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-extrabold text-white transition-colors cursor-pointer"
+                    >
+                      <PackageCheck className="w-3.5 h-3.5" />
+                      <span>Ver no Controle de Estoque</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         ))}
@@ -234,7 +367,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
           <div className="flex justify-start">
             <div className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#18181b] border border-[#27272a] text-xs text-zinc-300">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400" />
-              <span>Consultando base técnica...</span>
+              <span>{loadingLabel}</span>
             </div>
           </div>
         )}
@@ -250,8 +383,8 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={loading}
-          aria-label="Perguntar ao Assistente Rápido de Bancada"
-          placeholder="Ex: Posso passar Izer em roda diamantada?"
+          aria-label="Perguntar ou pedir para adicionar produto ao Assistente IA"
+          placeholder='Ex: "Adiciona o Vonixx Makker 500ml" ou tire sua dúvida...'
           className={`flex-1 min-w-0 px-3.5 ${
             workshopMode ? 'py-3 text-sm' : 'py-2 text-xs sm:text-sm'
           } rounded-xl bg-[#18181b] border border-[#27272a] focus:border-blue-500 text-zinc-100 placeholder:text-zinc-500 focus:outline-none`}
@@ -259,7 +392,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
         <button
           type="submit"
           disabled={loading || !input.trim()}
-          aria-label="Enviar pergunta ao Assistente IA"
+          aria-label="Enviar mensagem ao Assistente IA"
           className={`inline-flex items-center justify-center gap-1.5 ${
             workshopMode ? 'px-4 py-3' : 'px-3.5 py-2'
           } rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-45 text-xs font-bold text-white transition-colors cursor-pointer disabled:cursor-not-allowed shrink-0`}
@@ -280,7 +413,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
             <span>Assistente Rápido de Bancada (Chat IA)</span>
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Tire dúvidas rápidas sobre combinações seguras de produtos químicos, diluições e substituições sem risco.
+            Tire dúvidas rápidas sobre combinações seguras e diluições ou peça para a IA cadastrar novos produtos direto em Produtos e Estoque com imagem e ficha completa.
           </p>
         </div>
         {renderChatBody(false)}

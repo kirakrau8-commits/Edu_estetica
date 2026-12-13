@@ -39,7 +39,8 @@ export const ProductPackageImage: React.FC<ProductPackageImageProps> = ({
     setHasError(false);
   }, [src]);
 
-  const lightPhoto = !hasError && isLightBackdropUrl(src);
+  const showFallback = hasError || !src || !src.trim();
+  const lightPhoto = !showFallback && isLightBackdropUrl(src);
   const shortBrand = brand.toUpperCase().slice(0, 14);
   const words = productName.replace(new RegExp(`^${brand}\\s*`, 'i'), '').trim().split(/\s+/);
   const line1 = (words.slice(0, 2).join(' ') || productName).slice(0, 15).toUpperCase();
@@ -192,7 +193,7 @@ export const ProductPackageImage: React.FC<ProductPackageImageProps> = ({
             : 'bg-[#141418] border-[#27272a]'
         } ${className}`}
       >
-        {!hasError ? (
+        {!showFallback ? (
           <img
             src={resolveAssetPath(src)}
             alt={`Foto original ${brand} ${productName}`}
@@ -211,12 +212,12 @@ export const ProductPackageImage: React.FC<ProductPackageImageProps> = ({
   return (
     <div
       className={`relative w-full h-44 rounded-xl border flex items-center justify-center p-3 overflow-hidden select-none group ${
-        !hasError
+        !showFallback
           ? 'bg-white border-zinc-300/80'
           : 'bg-gradient-to-b from-[#16161d] via-[#101015] to-[#09090b] border-[#27272a]'
       } ${className}`}
     >
-      {hasError && (
+      {showFallback && (
         <div
           aria-hidden="true"
           className="absolute inset-0 opacity-20 pointer-events-none"
@@ -226,7 +227,7 @@ export const ProductPackageImage: React.FC<ProductPackageImageProps> = ({
         />
       )}
 
-      {!hasError ? (
+      {!showFallback ? (
         <img
           src={resolveAssetPath(src)}
           alt={`Foto real da embalagem ${brand} ${productName}`}

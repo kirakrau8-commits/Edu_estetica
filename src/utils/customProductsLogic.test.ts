@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createEmptyCustomProductDraft,
+  customProductToProItem,
+  customProductToVonixxItem,
+  detectAddProductIntent,
+  finalizeCustomProduct,
+  mergeUniqueCustomProducts,
+  normalizeAiProductPayload,
+  validateCustomProductDraft,
+} from './customProductsLogic';
+
+test('detectAddProductIntent catches Portuguese add-product commands and ignores normal questions', () => {
+  const r1 = detectAddProductIntent('Adiciona o produto Vonixx Makker 500ml no estoque');
+  assert.equal(r1.isAddIntent, true);
+  assert.equal(r1.productQuery, 'Vonixx Makker 500ml');
+
+  const r2 = detectAddProductIntent('cadastra Protelim Multi Ecco 5L nos produtos');
+  assert.equal(r2.isAddIntent, true);
+  assert.equal(r2.productQuery, 'Protelim Multi Ecco 5L');
+
+  const r3 = detectAddProductIntent('coloca o CarPro IronX com imagem');
+  assert.equal(r3.isAddIntent, true);
+  assert.equal(r3.productQuery, 'CarPro IronX');
+
+  const q1 = detectAddProductIntent('Posso misturar V-Mol com Izer no mesmo borrifador?');
+  assert.equal(q1.isAddIntent, false);
+
+  const q2 = detectAddProductIntent('Como tirar chuva ácida de retrovisor sem risco?');
+  assert.equal(q2.isAddIntent, false);
+});
+
+test('normalizeAiProductPayload maps fields, enums, area category, and 5L detection cleanly', () => {
+  const draft = normalizeAiProductPayload(
+    {
+      brand: 'Easytech',
+      name: 'Melancia Shampoo',
+      volume: '5L',
+      areaId: 'lataria',
+      phType: 'neutro',
+      dilution: '1:400 (Snow Foam)',
+      quickAction: 'Shampoo neutro super concentrado de alto brilho',
+      whereToUse: 'Lataria, vidros e carros vitrificados',
+      role: 'Lubrificação elevada para lavagem sem riscos.',
+      avgPriceRange: 'R$ 95 – R$ 130',
+      imagePath: 'https://example.com/melancia.jpg',
+      bottleStyle: {
+        bodyColor: '#18181b',
+        labelAccent: '#ec4899',
+        capColor: '#111111',
+        bottleShape: 'gallon',
+      },
+    },
+    'Easytech Melancia 5L'
+  );
+
+  assert.equal(draft.brand, 'Easytech');
+  assert.equal(draft.isGallon5L, true);
+  assert.equal(draft.packageType, 'gallon');
+  assert.equal(draft.relatedCategory, 'Lataria');
+  assert.equal(draft.relatedProcedureId, 'lavagem-lataria');
+  assert.equal(draft.bottleStyle.labelAccent, '#ec4899');
+  assert.equal(draft.imagePath, 'https://example.com/melancia.jpg');
+});
+
+test('validateCustomProductDraft enforces required fields without silent fallbacks', () => {
+  const empty = createEmptyCustomProductDraft();
+  const res = validateCustomProductDraft(empty);
+  assert.equal(res.valid, false);
+  assert.ok(res.errors.length >= 2);
+
+  const validDraft = {
+    ...empty,
+    brand: 'Vonixx',
+    name: 'Makker',
+    quickAction: 'Maquiador de pintura que mascara micro-riscos',
+    whereToUse: 'Pintura automotiva limpa e seca',
+  };
+  assert.equal(validateCustomProductDraft(validDraft).valid, true);
+});
+
+test('custom product adapts identically to VonixxCatalogItem and ProDetailerProduct and deduplicates', () => {
+  const draft = normalizeAiProductPayload(
+    {
+      brand: 'Vonixx',
+      name: 'Makker',
+      volume: '500ml',
+      areaId: 'lataria',
+      phType: 'acabamento',
+      dilution: 'Pronto Uso',
+      quickAction: 'Maquiador automotivo para pintura',
+      whereToUse: 'Lataria com micro-riscos',
+      role: 'Preenche imperfeições leves e intensifica brilho.',
+    },
+    'Vonixx Makker'
+  );
+
+  const finalized = finalizeCustomProduct(draft);
+  const vonixxView = customProductToVonixxItem(finalized);
+  const proView = customProductToProItem(finalized);
+
+  assert.equal(vonixxView.id, finalized.id);
+  assert.equal(vonixxView.isCustom, true);
+  assert.equal(vonixxView.relatedCategory, 'Lataria');
+  assert.equal(proView.areaId, 'lataria');
+  assert.equal(proView.brand, 'Vonixx');
+  assert.equal(proView.isCustom, true);
+
+  const merged1 = mergeUniqueCustomProducts([], finalized);
+  assert.equal(merged1.length, 1);
+
+  const duplicate = finalizeCustomProduct(draft);
+  const merged2 = mergeUniqueCustomProducts(merged1, duplicate);
+  assert.equal(merged2.length, 1);
+  assert.equal(merged2[0].id, duplicate.id);
+});

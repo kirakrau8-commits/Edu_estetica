@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Flame,
   Search,
@@ -7,6 +7,8 @@ import {
   Sparkles,
   Filter,
   RotateCcw,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import {
   PRO_BRANDS,
@@ -14,13 +16,17 @@ import {
   PRO_DETAILER_CATALOG,
   ProAreaId,
   ProBrandName,
-  ProDetailerProduct,
 } from '../../data/proDetailerCatalog';
-import { PhType, fetchVonixxProductsFromCsv } from '../../data/vonixxDatabase';
+import { PhType } from '../../data/vonixxDatabase';
 import {
   filterProCatalog,
   getProCatalogStats,
 } from '../../utils/proCatalogLogic';
+import {
+  CustomDetailingProduct,
+  customProductToProItem,
+  ExtendedProDetailerProduct,
+} from '../../utils/customProductsLogic';
 import { ProductPackageImage } from '../ProductPackageImage';
 import { ProductActionLinks } from '../ProductActionLinks';
 
@@ -28,7 +34,11 @@ interface ProDetailerCatalogToolProps {
   onClose?: () => void;
   initialArea?: ProAreaId | 'todas';
   workshopMode?: boolean;
+  /** When embedded inside QuickToolsPanel Catálogo Visual, omits duplicate outer close button */
   embedded?: boolean;
+  customProducts?: CustomDetailingProduct[];
+  onOpenAddProductModal?: () => void;
+  onDeleteCustomProduct?: (id: string) => void;
 }
 
 const getPhTextClass = (phType: PhType): string => {
@@ -44,75 +54,25 @@ const getPhTextClass = (phType: PhType): string => {
   }
 };
 
-const getCatalogPackageType = (
-  bottleShape: 'trigger' | 'cylindrical' | 'gallon' | 'paste'
-): 'gallon' | 'bottle' | 'spray' | 'tin' => {
-  switch (bottleShape) {
-    case 'gallon':
-      return 'gallon';
-    case 'paste':
-      return 'tin';
-    case 'trigger':
-      return 'spray';
-    case 'cylindrical':
-      return 'bottle';
-  }
-};
-
 export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
   onClose,
-  initialArea = 'caixa-de-roda',
+  initialArea = 'todas',
   workshopMode = false,
   embedded = false,
+  customProducts = [],
+  onOpenAddProductModal,
+  onDeleteCustomProduct,
 }) => {
   const [selectedArea, setSelectedArea] = useState<ProAreaId | 'todas'>(initialArea);
   const [selectedBrand, setSelectedBrand] = useState<ProBrandName | 'Todas'>('Todas');
   const [onlyGallons5L, setOnlyGallons5L] = useState<boolean>(false);
   const [onlySocialHits, setOnlySocialHits] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  
-  // Estado para armazenar a lista de produtos (começa com o catálogo fixo e recebe os da planilha)
-  const [allProducts, setAllProducts] = useState<ProDetailerProduct[]>(PRO_DETAILER_CATALOG);
 
-  // Carrega os dados da planilha assim que o componente monta
-  useEffect(() => {
-    async function loadSheetData() {
-      try {
-        const vonixxFromCsv = await fetchVonixxProductsFromCsv();
-        
-        // Converte os produtos da planilha para o formato do catálogo se necessário
-        const extraItems: ProDetailerProduct[] = vonixxFromCsv.map((item) => ({
-          id: item.id,
-          brand: 'Vonixx',
-          name: item.name,
-          packageType: getCatalogPackageType(item.bottleStyle.bottleShape),
-          volume: item.dilution.includes('400') ? '500ml' : '1L',
-          isGallon5L: false,
-          areaId: (item.relatedCategory === 'Rodas & Chassi' ? 'caixa-de-roda' : 'lataria') as ProAreaId,
-          phType: item.phType,
-          phLabel: item.phLabel,
-          dilution: item.dilution,
-          avgPriceRange: 'Consulte Preço',
-          imagePath: item.imagePath,
-          quickAction: item.quickAction || item.role,
-          proTip: item.role,
-          accentColor: '#3b82f6',
-          socialViral: false,
-        }));
-
-        // Junta os produtos da planilha com os locais, sem duplicar
-        setAllProducts((prev) => {
-          const existingIds = new Set(prev.map((p) => p.id));
-          const newVonixx = extraItems.filter((item) => !existingIds.has(item.id));
-          return [...prev, ...newVonixx];
-        });
-      } catch (error) {
-        console.warn('Erro ao carregar planilha da Vonixx, mantendo catálogo local:', error);
-      }
-    }
-
-    loadSheetData();
-  }, []);
+  const allProducts = useMemo<ExtendedProDetailerProduct[]>(() => {
+    const customItems = customProducts.map(customProductToProItem);
+    return [...customItems, ...PRO_DETAILER_CATALOG];
+  }, [customProducts]);
 
   const stats = useMemo(() => getProCatalogStats(allProducts), [allProducts]);
 
@@ -124,7 +84,7 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
         onlyGallons5L,
         onlySocialHits,
         query: searchQuery,
-      }),
+      }) as ExtendedProDetailerProduct[],
     [allProducts, selectedArea, selectedBrand, onlyGallons5L, onlySocialHits, searchQuery]
   );
 
@@ -173,16 +133,29 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
             </p>
           </div>
 
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Fechar Catálogo Pro BR"
-              className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenAddProductModal && (
+              <button
+                type="button"
+                onClick={onOpenAddProductModal}
+                data-testid="pro-catalog-add-product-btn"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white transition-colors cursor-pointer whitespace-nowrap shadow-sm"
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>Adicionar Produto (IA)</span>
+              </button>
+            )}
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Fechar Catálogo Pro BR"
+                className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -229,7 +202,7 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
                     : 'bg-[#09090b] border border-[#27272a] text-zinc-300 hover:border-zinc-600 hover:text-zinc-100'
                 }`}
               >
-                {area.label} ({areaCounts[area.id] || 0})
+                {area.label} ({areaCounts[area.id]})
               </button>
             );
           })}
@@ -299,6 +272,18 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
               <Flame className="w-3.5 h-3.5" />
               <span>Sucesso nas Redes</span>
             </button>
+
+            {embedded && onOpenAddProductModal && (
+              <button
+                type="button"
+                onClick={onOpenAddProductModal}
+                data-testid="pro-catalog-add-product-btn"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Adicionar Produto (IA)</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -384,18 +369,23 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
         >
           {filteredProducts.map((product) => {
             const areaMeta = PRO_CATALOG_AREAS.find((a) => a.id === product.areaId);
+            const shownBrand = product.displayBrand || product.brand;
             return (
               <article
                 key={product.id}
                 data-testid={`pro-card-${product.id}`}
-                className="rounded-2xl bg-[#09090b] border border-[#27272a] hover:border-zinc-700 p-4 flex flex-col justify-between transition-colors"
+                className={`rounded-2xl bg-[#09090b] border p-4 flex flex-col justify-between transition-colors ${
+                  product.isCustom
+                    ? 'border-blue-500/50 hover:border-blue-400'
+                    : 'border-[#27272a] hover:border-zinc-700'
+                }`}
               >
                 <div>
                   {/* TOP: Real Product Bottle/Gallon Photo Stage with Corner Metadata */}
                   <div className="relative mb-3.5">
                     <ProductPackageImage
                       src={product.imagePath}
-                      brand={product.brand}
+                      brand={shownBrand}
                       productName={product.name}
                       volume={product.volume}
                       packageType={product.packageType}
@@ -416,22 +406,42 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
 
                     {/* Top-right Brand Tag */}
                     <span className="absolute top-2.5 right-2.5 z-20 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-zinc-950/90 border border-zinc-700 text-zinc-100 shadow-sm">
-                      {product.brand}
+                      {shownBrand}
                     </span>
                   </div>
 
                   {/* Title + Area Kicker */}
                   <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400 mb-1">
-                    <span className="font-semibold text-blue-400">
-                      {areaMeta?.label ?? product.areaId}
-                    </span>
-                    <span className="font-mono text-zinc-300 tabular-nums">
-                      {product.avgPriceRange}
-                    </span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-semibold text-blue-400 truncate">
+                        {areaMeta?.label ?? product.areaId}
+                      </span>
+                      {product.isCustom && (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-[10px] font-bold text-blue-300 shrink-0">
+                          {product.addedByAi ? 'IA' : 'Novo'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-mono text-zinc-300 tabular-nums">
+                        {product.avgPriceRange}
+                      </span>
+                      {product.isCustom && onDeleteCustomProduct && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteCustomProduct(product.id)}
+                          aria-label={`Remover ${shownBrand} ${product.name}`}
+                          title="Remover produto adicionado"
+                          className="p-1 rounded-md text-zinc-500 hover:text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <h3 className="text-base font-extrabold text-zinc-100 leading-snug">
-                    {product.brand} {product.name}
+                    {shownBrand} {product.name}
                   </h3>
 
                   {/* pH + Dilution Strip */}
@@ -476,7 +486,7 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
                 {/* Bottom Action Row: Ver no Google / Reviews YouTube */}
                 <div className="mt-4 pt-3 border-t border-[#27272a]">
                   <ProductActionLinks
-                    brand={product.brand}
+                    brand={shownBrand}
                     productName={product.name}
                     workshopMode={workshopMode}
                   />

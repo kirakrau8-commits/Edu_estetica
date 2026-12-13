@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { VonixxProduct } from '../data/vonixxDatabase';
 import { resolveAssetPath } from '../utils/assetPath';
 
 interface VonixxBottleMockupProps {
-  product: VonixxProduct;
+  product: VonixxProduct & { brand?: string };
   size?: 'sm' | 'md' | 'lg';
 }
 
@@ -18,9 +18,16 @@ export const VonixxBottleMockup: React.FC<VonixxBottleMockupProps> = ({
   size = 'md',
 }) => {
   const [imageError, setImageError] = useState(false);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [product.imagePath]);
+
   const { bodyColor, labelAccent, capColor, bottleShape } = product.bottleStyle;
+  const brandLabel = (product.brand || 'VONIXX').toUpperCase().slice(0, 10);
   const shortName = product.name.split(' ')[0].toUpperCase();
   const dims = SIZE_CLASSES[size];
+  const hasImageSource = Boolean(product.imagePath && product.imagePath.trim());
 
   return (
     <div
@@ -36,10 +43,10 @@ export const VonixxBottleMockup: React.FC<VonixxBottleMockupProps> = ({
         }}
       />
 
-      {!imageError ? (
+      {hasImageSource && !imageError ? (
         <img
           src={resolveAssetPath(product.imagePath)}
-          alt={`Frasco oficial ${product.name} Vonixx`}
+          alt={`Frasco oficial ${product.name}`}
           referrerPolicy="no-referrer"
           loading="lazy"
           onError={() => setImageError(true)}
@@ -100,7 +107,7 @@ export const VonixxBottleMockup: React.FC<VonixxBottleMockupProps> = ({
               <rect x="23" y="48" width="34" height="33" rx="3" fill="#09090b" stroke={labelAccent} strokeWidth="1" />
               <rect x="23" y="48" width="34" height="6" rx="1" fill={labelAccent} />
               <text x="40" y="53" textAnchor="middle" fill="#ffffff" fontSize="4.2" fontWeight="800" letterSpacing="0.6">
-                VONIXX
+                {brandLabel}
               </text>
               <text x="40" y="66" textAnchor="middle" fill="#ffffff" fontSize="6.2" fontWeight="800">
                 {shortName.slice(0, 8)}
@@ -132,7 +139,7 @@ export const VonixxBottleMockup: React.FC<VonixxBottleMockupProps> = ({
               <rect x="23" y="42" width="34" height="38" rx="3" fill="#09090b" stroke={labelAccent} strokeWidth="1" />
               <rect x="23" y="42" width="34" height="7" fill={labelAccent} />
               <text x="40" y="47.5" textAnchor="middle" fill="#ffffff" fontSize="4.2" fontWeight="800" letterSpacing="0.6">
-                VONIXX
+                {brandLabel}
               </text>
               <text x="40" y="62" textAnchor="middle" fill="#ffffff" fontSize="6.2" fontWeight="800">
                 {shortName.slice(0, 8)}
@@ -165,7 +172,7 @@ export const VonixxBottleMockup: React.FC<VonixxBottleMockupProps> = ({
               <rect x="21" y="50" width="36" height="32" rx="3" fill="#09090b" stroke={labelAccent} strokeWidth="1" />
               <rect x="21" y="50" width="36" height="6.5" fill={labelAccent} />
               <text x="39" y="55" textAnchor="middle" fill="#ffffff" fontSize="4.2" fontWeight="800" letterSpacing="0.6">
-                VONIXX 1.5L
+                {brandLabel}
               </text>
               <text x="39" y="68" textAnchor="middle" fill="#ffffff" fontSize="6.2" fontWeight="800">
                 {shortName.slice(0, 8)}
@@ -192,10 +199,10 @@ export const VonixxBottleMockup: React.FC<VonixxBottleMockupProps> = ({
               <rect x="19" y="50" width="42" height="26" rx="3" fill="#09090b" stroke={labelAccent} strokeWidth="1" />
               <rect x="19" y="50" width="42" height="6" fill={labelAccent} />
               <text x="40" y="54.8" textAnchor="middle" fill="#ffffff" fontSize="4" fontWeight="800" letterSpacing="0.6">
-                VONIXX WAX
+                {brandLabel}
               </text>
               <text x="40" y="67" textAnchor="middle" fill="#ffffff" fontSize="6.5" fontWeight="800">
-                BLEND
+                {shortName.slice(0, 8)}
               </text>
             </g>
           )}

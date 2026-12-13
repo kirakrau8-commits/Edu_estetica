@@ -53,6 +53,12 @@ import { ProductPackageImage } from './components/ProductPackageImage';
 import { ProductActionLinks } from './components/ProductActionLinks';
 import { WorkbenchAiChat } from './components/tools/WorkbenchAiChat';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { AddProductAiModal } from './components/AddProductAiModal';
+import {
+  CustomDetailingProduct,
+  mergeUniqueCustomProducts,
+} from './utils/customProductsLogic';
+import { normalizeSearchText } from './utils/detailingLogic';
 
 const STORAGE_KEYS = {
   FAVORITES: 'top_detail_vonixx_favorites_v1',
@@ -65,6 +71,7 @@ const STORAGE_KEYS = {
   WORKSHOP_MODE: 'top_detail_workshop_mode_v1',
   INVENTORY_STOCK: 'top_detail_inventory_stock_v1',
   BRAND_TIERS: 'top_detail_brand_tiers_v1',
+  CUSTOM_PRODUCTS: 'edu_estetica_custom_products_v1',
 };
 
 const getInitialSoilLevels = (): Record<string, SoilLevel> => {
@@ -279,6 +286,10 @@ export default function App() {
   const [selectedBrandTiers, setSelectedBrandTiers] = useState<
     Record<string, BrandTierId>
   >(() => getInitialBrandTiers());
+  const [customProducts, setCustomProducts] = useState<CustomDetailingProduct[]>(() =>
+    getInitialArray<CustomDetailingProduct>(STORAGE_KEYS.CUSTOM_PRODUCTS)
+  );
+  const [addProductModalOpen, setAddProductModalOpen] = useState<boolean>(false);
 
   // Sync OLED body class for Modo Oficina
   useEffect(() => {
@@ -383,6 +394,17 @@ export default function App() {
       // ignore
     }
   }, [presentationMode]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.CUSTOM_PRODUCTS,
+        JSON.stringify(customProducts)
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [customProducts]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -508,6 +530,24 @@ export default function App() {
     }));
   };
 
+  const handleAddCustomProduct = (product: CustomDetailingProduct) => {
+    setCustomProducts((prev) => mergeUniqueCustomProducts(prev, product));
+    setStockMap((prev) => ({
+      ...prev,
+      [product.id]: product.initialStock,
+    }));
+  };
+
+  const handleDeleteCustomProduct = (productId: string) => {
+    setCustomProducts((prev) => prev.filter((item) => item.id !== productId));
+    setStockMap((prev) => {
+      if (!(productId in prev)) return prev;
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+  };
+
   const handleSelectBrandTier = (procId: string, tier: BrandTierId) => {
     setSelectedBrandTiers((prev) => ({
       ...prev,
@@ -575,6 +615,19 @@ export default function App() {
     () => (isSearchActive ? searchStrengthCatalog(searchQuery) : []),
     [isSearchActive, searchQuery]
   );
+
+  const searchCustomProducts = useMemo(() => {
+    if (!isSearchActive) return [];
+    const q = normalizeSearchText(searchQuery);
+    return customProducts.filter(
+      (cp) =>
+        normalizeSearchText(cp.name).includes(q) ||
+        normalizeSearchText(cp.brand).includes(q) ||
+        normalizeSearchText(cp.quickAction).includes(q) ||
+        normalizeSearchText(cp.whereToUse).includes(q) ||
+        normalizeSearchText(cp.role).includes(q)
+    );
+  }, [isSearchActive, searchQuery, customProducts]);
 
   // Auto-sync soil level if search matches specific symptom
   useEffect(() => {
@@ -681,12 +734,15 @@ export default function App() {
     completedWashSteps,
     WASH_ORDER_STEPS.length
   );
-  const lowStockCount = useMemo(
-    () =>
-      VONIXX_PRODUCTS_CATALOG.filter((item) => stockMap[item.id] === 'acabando')
-        .length,
-    [stockMap]
-  );
+  const lowStockCount = useMemo(() => {
+    const baseLow = VONIXX_PRODUCTS_CATALOG.filter(
+      (item) => stockMap[item.id] === 'acabando'
+    ).length;
+    const customLow = customProducts.filter(
+      (item) => stockMap[item.id] === 'acabando'
+    ).length;
+    return baseLow + customLow;
+  }, [stockMap, customProducts]);
 
   const activeToolForPanel: ActiveToolTab = TOOL_VIEW_IDS.has(activeView)
     ? (activeView as Exclude<ActiveToolTab, null>)
@@ -754,9 +810,11 @@ export default function App() {
                       <span>Resultados para &ldquo;{searchQuery.trim()}&rdquo;</span>
                     </h1>
                     <p className="text-xs text-zinc-400 mt-0.5 tabular-nums">
-                      {searchStrengthResults.length}{' '}
-                      {searchStrengthResults.length === 1 ? 'produto' : 'produtos'} no
-                      catálogo por força · {filteredProcedures.length}{' '}
+                      {searchStrengthResults.length + searchCustomProducts.length}{' '}
+                      {searchStrengthResults.length + searchCustomProducts.length === 1
+                        ? 'produto'
+                        : 'produtos'}{' '}
+                      encontrados · {filteredProcedures.length}{' '}
                       {filteredProcedures.length === 1 ? 'protocolo' : 'protocolos'} com
                       equipamentos
                     </p>
@@ -772,6 +830,7 @@ export default function App() {
                 </div>
 
                 {searchStrengthResults.length === 0 &&
+                searchCustomProducts.length === 0 &&
                 filteredProcedures.length === 0 ? (
                   <div className="p-10 rounded-2xl bg-[#18181b] border border-[#27272a] text-center">
                     <h2 className="text-base font-bold text-zinc-100">
@@ -794,6 +853,71 @@ export default function App() {
                   </div>
                 ) : (
                   <>
+                    {/* Matching Custom Products added by User / AI */}
+                    {searchCustomProducts.length > 0 && (
+                      <div className="space-y-3">
+                        <h2 className="text-sm font-extrabold text-zinc-200">
+                          Seus Produtos Adicionados ({searchCustomProducts.length})
+                        </h2>
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                          {searchCustomProducts.map((cp) => (
+                            <article
+                              key={cp.id}
+                              className="flex flex-col justify-between rounded-xl bg-[#18181b] border border-blue-500/45 p-3.5 transition-all"
+                            >
+                              <div>
+                                <ProductPackageImage
+                                  src={cp.imagePath}
+                                  brand={cp.brand}
+                                  productName={cp.name}
+                                  volume={cp.volume}
+                                  packageType={cp.packageType}
+                                  accentColor={cp.bottleStyle.labelAccent}
+                                  variant="stage"
+                                  className="h-36 mb-3"
+                                />
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                                  <span className="uppercase tracking-wider text-blue-400">
+                                    {cp.brand}
+                                  </span>
+                                  <span className="text-zinc-600">·</span>
+                                  <span className="text-amber-400 font-mono">
+                                    {cp.dilution}
+                                  </span>
+                                </div>
+                                <h3 className="text-base font-extrabold text-zinc-100 mt-0.5">
+                                  {cp.name} ({cp.volume})
+                                </h3>
+                                <p className="text-xs text-zinc-300 mt-1.5 leading-relaxed">
+                                  {cp.quickAction}
+                                </p>
+                                <p className="text-[11px] text-zinc-400 mt-1.5">
+                                  <strong className="text-zinc-200">Onde usar:</strong>{' '}
+                                  {cp.whereToUse}
+                                </p>
+                              </div>
+                              <div className="mt-3 pt-2.5 border-t border-zinc-800/80 space-y-2">
+                                <ProductActionLinks
+                                  brand={cp.brand}
+                                  productName={cp.name}
+                                  compact
+                                  workshopMode={workshopMode}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelectView('inventory')}
+                                  className="w-full inline-flex items-center justify-between text-[11px] font-bold text-blue-400 hover:text-blue-300 pt-1 cursor-pointer"
+                                >
+                                  <span>Ver no Controle de Estoque</span>
+                                  <ArrowRight className="w-3 h-3 shrink-0" />
+                                </button>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Matching Strength-Tiered Products */}
                     {searchStrengthResults.length > 0 && (
                       <div className="space-y-3">
@@ -969,6 +1093,11 @@ export default function App() {
                 compareKeys={compareKeys}
                 onChangeCompareKeys={setCompareKeys}
                 onAddToCompare={handleAddToCompare}
+                customProducts={customProducts}
+                onOpenAddProductModal={() => setAddProductModalOpen(true)}
+                onAddCustomProduct={handleAddCustomProduct}
+                onDeleteCustomProduct={handleDeleteCustomProduct}
+                onNavigateToInventory={() => handleSelectView('inventory')}
               />
             ) : (
               /* 4. ALL PROCEDURES VIEW (Visão Geral > Todos os Protocolos) */
@@ -1178,8 +1307,20 @@ export default function App() {
 
       {/* Floating Quick Workbench AI Chat (Item 18 — hidden when already on full AI Chat page) */}
       {activeView !== 'ai-assistant' && (
-        <WorkbenchAiChat mode="floating" workshopMode={workshopMode} />
+        <WorkbenchAiChat
+          mode="floating"
+          workshopMode={workshopMode}
+          onAddCustomProduct={handleAddCustomProduct}
+          onOpenInventory={() => handleSelectView('inventory')}
+        />
       )}
+
+      {/* Add New Product with AI Modal (accessible from Produtos & Estoque) */}
+      <AddProductAiModal
+        isOpen={addProductModalOpen}
+        onClose={() => setAddProductModalOpen(false)}
+        onSaveProduct={handleAddCustomProduct}
+      />
 
       {/* Non-intrusive PWA Offline Connectivity Indicator */}
       <OfflineIndicator />

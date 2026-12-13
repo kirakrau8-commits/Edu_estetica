@@ -1,9 +1,14 @@
 import React, { useState, useMemo } from 'react';
-import { PackageCheck, Copy, Check, Search, X } from 'lucide-react';
+import { PackageCheck, Copy, Check, Search, X, Sparkles, Plus, Trash2 } from 'lucide-react';
 import { VONIXX_PRODUCTS_CATALOG } from '../../data/vonixxDatabase';
 import { StockStatus } from '../../data/workshopData';
 import { buildShoppingListText } from '../../utils/workshopLogic';
 import { normalizeSearchText } from '../../utils/detailingLogic';
+import {
+  CustomDetailingProduct,
+  customProductToVonixxItem,
+  ExtendedVonixxCatalogItem,
+} from '../../utils/customProductsLogic';
 import { VonixxBottleMockup } from '../VonixxBottleMockup';
 
 interface InventoryShoppingToolProps {
@@ -11,6 +16,9 @@ interface InventoryShoppingToolProps {
   stockMap: Record<string, StockStatus>;
   onChangeStock: (productId: string, status: StockStatus) => void;
   workshopMode: boolean;
+  customProducts?: CustomDetailingProduct[];
+  onOpenAddProductModal?: () => void;
+  onDeleteCustomProduct?: (id: string) => void;
 }
 
 export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
@@ -18,42 +26,51 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
   stockMap,
   onChangeStock,
   workshopMode,
+  customProducts = [],
+  onOpenAddProductModal,
+  onDeleteCustomProduct,
 }) => {
   const [search, setSearch] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'all' | StockStatus>('all');
   const [includeHalfInList, setIncludeHalfInList] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
 
+  const allProducts = useMemo<ExtendedVonixxCatalogItem[]>(() => {
+    const customItems = customProducts.map(customProductToVonixxItem);
+    return [...customItems, ...VONIXX_PRODUCTS_CATALOG];
+  }, [customProducts]);
+
   const counts = useMemo(() => {
     let cheio = 0;
     let metade = 0;
     let acabando = 0;
-    for (const p of VONIXX_PRODUCTS_CATALOG) {
+    for (const p of allProducts) {
       const s = stockMap[p.id] ?? 'cheio';
       if (s === 'cheio') cheio += 1;
       else if (s === 'metade') metade += 1;
       else acabando += 1;
     }
     return { cheio, metade, acabando };
-  }, [stockMap]);
+  }, [allProducts, stockMap]);
 
   const filteredProducts = useMemo(() => {
     const q = normalizeSearchText(search);
-    return VONIXX_PRODUCTS_CATALOG.filter((item) => {
+    return allProducts.filter((item) => {
       const status = stockMap[item.id] ?? 'cheio';
       if (statusFilter !== 'all' && status !== statusFilter) return false;
       if (!q) return true;
       return (
         normalizeSearchText(item.name).includes(q) ||
+        normalizeSearchText(item.brand ?? '').includes(q) ||
         normalizeSearchText(item.whereToUse).includes(q) ||
         normalizeSearchText(item.quickAction).includes(q)
       );
     });
-  }, [search, statusFilter, stockMap]);
+  }, [allProducts, search, statusFilter, stockMap]);
 
   const shopping = useMemo(
-    () => buildShoppingListText(VONIXX_PRODUCTS_CATALOG, stockMap, includeHalfInList),
-    [stockMap, includeHalfInList]
+    () => buildShoppingListText(allProducts, stockMap, includeHalfInList),
+    [allProducts, stockMap, includeHalfInList]
   );
 
   const handleCopyList = async () => {
@@ -73,20 +90,35 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
         <div>
           <h2 className="text-lg sm:text-xl font-bold text-zinc-100 flex items-center gap-2">
             <PackageCheck className="w-5 h-5 text-blue-400 shrink-0" />
-            Lista de Compras e Controle de Estoque Vonixx
+            Lista de Compras e Controle de Estoque
           </h2>
           <p className="text-sm text-zinc-400 mt-0.5">
-            Marque o nível de cada produto (Cheio, Na Metade ou Acabando) e copie automaticamente a lista pronta para comprar.
+            Marque o nível de cada produto (Cheio, Na Metade ou Acabando), adicione novos produtos com IA e copie a lista pronta para comprar.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Fechar Controle de Estoque"
-          className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        <div className="flex items-center gap-2">
+          {onOpenAddProductModal && (
+            <button
+              type="button"
+              onClick={onOpenAddProductModal}
+              data-testid="inventory-add-product-btn"
+              className={`${
+                workshopMode ? 'px-4 py-3 text-sm' : 'px-3.5 py-2 text-xs'
+              } inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-white transition-colors cursor-pointer whitespace-nowrap shadow-sm`}
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>Adicionar Produto (IA)</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar Controle de Estoque"
+            className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
       </div>
 
       {/* Automatic Shopping List Box */}
@@ -98,6 +130,14 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
             <span className="text-amber-400">Na Metade: {counts.metade}</span>
             <span className="text-zinc-600">·</span>
             <span className="text-red-400">Acabando: {counts.acabando}</span>
+            {customProducts.length > 0 && (
+              <>
+                <span className="text-zinc-600">·</span>
+                <span className="text-blue-400">
+                  Personalizados: {customProducts.length}
+                </span>
+              </>
+            )}
           </div>
           <p className="text-xs text-zinc-300" data-testid="shopping-list-summary">
             {shopping.itemsToBuy.length === 0
@@ -158,7 +198,7 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
 
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: 'all' as const, label: `Todos (${VONIXX_PRODUCTS_CATALOG.length})` },
+            { id: 'all' as const, label: `Todos (${allProducts.length})` },
             { id: 'acabando' as const, label: `Acabando (${counts.acabando})` },
             { id: 'metade' as const, label: `Na Metade (${counts.metade})` },
             { id: 'cheio' as const, label: `Cheio (${counts.cheio})` },
@@ -180,22 +220,63 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
       </div>
 
       {/* Product Stock Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 max-h-[460px] overflow-y-auto pr-1">
+      <div
+        data-testid="inventory-products-grid"
+        className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 max-h-[500px] overflow-y-auto pr-1"
+      >
         {filteredProducts.map((item) => {
           const status = stockMap[item.id] ?? 'cheio';
           return (
             <div
               key={item.id}
-              className="p-3 rounded-xl bg-[#09090b] border border-[#27272a] flex flex-col justify-between gap-3"
+              data-testid={`inventory-card-${item.id}`}
+              className={`p-3 rounded-xl bg-[#09090b] border flex flex-col justify-between gap-3 ${
+                item.isCustom ? 'border-blue-500/45' : 'border-[#27272a]'
+              }`}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-start gap-3">
                 <VonixxBottleMockup product={item} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-extrabold text-zinc-100 truncate">
-                    {item.name}
+                  <div className="flex items-start justify-between gap-1.5">
+                    <div className="text-sm font-extrabold text-zinc-100 truncate">
+                      {item.name}
+                    </div>
+                    {item.isCustom && onDeleteCustomProduct && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteCustomProduct(item.id)}
+                        aria-label={`Remover ${item.name}`}
+                        title="Remover produto adicionado"
+                        className="p-1 rounded-md text-zinc-500 hover:text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
+                  {item.isCustom && (
+                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5 mb-0.5">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-[10px] font-bold text-blue-300">
+                        {item.addedByAi ? (
+                          <>
+                            <Sparkles className="w-2.5 h-2.5" />
+                            <span>Adicionado pela IA</span>
+                          </>
+                        ) : (
+                          <span>Personalizado</span>
+                        )}
+                      </span>
+                      {item.volume && (
+                        <span className="text-[10px] font-mono text-zinc-400">
+                          {item.volume}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className="text-[11px] text-zinc-400 truncate">
                     {item.whereToUse}
+                  </div>
+                  <div className="text-[11px] font-mono text-amber-400/90 truncate mt-0.5">
+                    {item.phLabel} · {item.dilution}
                   </div>
                 </div>
               </div>
