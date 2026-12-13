@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Flame,
   Search,
@@ -14,8 +14,9 @@ import {
   PRO_DETAILER_CATALOG,
   ProAreaId,
   ProBrandName,
+  ProDetailerCatalogItem,
 } from '../../data/proDetailerCatalog';
-import { PhType } from '../../data/vonixxDatabase';
+import { PhType, fetchVonixxProductsFromCsv } from '../../data/vonixxDatabase';
 import {
   filterProCatalog,
   getProCatalogStats,
@@ -27,7 +28,6 @@ interface ProDetailerCatalogToolProps {
   onClose?: () => void;
   initialArea?: ProAreaId | 'todas';
   workshopMode?: boolean;
-  /** When embedded inside QuickToolsPanel Catálogo Visual, omits duplicate outer close button */
   embedded?: boolean;
 }
 
@@ -55,19 +55,61 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
   const [onlyGallons5L, setOnlyGallons5L] = useState<boolean>(false);
   const [onlySocialHits, setOnlySocialHits] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  
+  // Estado para armazenar a lista de produtos (começa com o catálogo fixo e recebe os da planilha)
+  const [allProducts, setAllProducts] = useState<ProDetailerCatalogItem[]>(PRO_DETAILER_CATALOG);
 
-  const stats = useMemo(() => getProCatalogStats(PRO_DETAILER_CATALOG), []);
+  // Carrega os dados da planilha assim que o componente monta
+  useEffect(() => {
+    async function loadSheetData() {
+      try {
+        const vonixxFromCsv = await fetchVonixxProductsFromCsv();
+        
+        // Converte os produtos da planilha para o formato do catálogo se necessário
+        const extraItems: ProDetailerCatalogItem[] = vonixxFromCsv.map((item) => ({
+          id: item.id,
+          brand: 'Vonixx',
+          name: item.name,
+          packageType: item.bottleStyle.bottleShape,
+          volume: item.dilution.includes('400') ? '500ml' : '1L',
+          isGallon5L: false,
+          areaId: (item.relatedCategory === 'Rodas & Chassi' ? 'caixa-de-roda' : 'lataria') as ProAreaId,
+          phType: item.phType,
+          phLabel: item.phLabel,
+          dilution: item.dilution,
+          avgPriceRange: 'Consulte Preço',
+          imagePath: item.imagePath,
+          quickAction: item.quickAction || item.role,
+          proTip: item.role,
+          accentColor: '#3b82f6',
+        }));
+
+        // Junta os produtos da planilha com os locais, sem duplicar
+        setAllProducts((prev) => {
+          const existingIds = new Set(prev.map((p) => p.id));
+          const newVonixx = extraItems.filter((item) => !existingIds.has(item.id));
+          return [...prev, ...newVonixx];
+        });
+      } catch (error) {
+        console.warn('Erro ao carregar planilha da Vonixx, mantendo catálogo local:', error);
+      }
+    }
+
+    loadSheetData();
+  }, []);
+
+  const stats = useMemo(() => getProCatalogStats(allProducts), [allProducts]);
 
   const filteredProducts = useMemo(
     () =>
-      filterProCatalog(PRO_DETAILER_CATALOG, {
+      filterProCatalog(allProducts, {
         areaId: selectedArea,
         brand: selectedBrand,
         onlyGallons5L,
         onlySocialHits,
         query: searchQuery,
       }),
-    [selectedArea, selectedBrand, onlyGallons5L, onlySocialHits, searchQuery]
+    [allProducts, selectedArea, selectedBrand, onlyGallons5L, onlySocialHits, searchQuery]
   );
 
   const activeAreaMeta = useMemo(
@@ -78,10 +120,10 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
   const areaCounts = useMemo(() => {
     const map: Record<string, number> = {};
     for (const area of PRO_CATALOG_AREAS) {
-      map[area.id] = PRO_DETAILER_CATALOG.filter((p) => p.areaId === area.id).length;
+      map[area.id] = allProducts.filter((p) => p.areaId === area.id).length;
     }
     return map;
-  }, []);
+  }, [allProducts]);
 
   const handleResetFilters = () => {
     setSelectedArea('todas');
@@ -171,7 +213,7 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
                     : 'bg-[#09090b] border border-[#27272a] text-zinc-300 hover:border-zinc-600 hover:text-zinc-100'
                 }`}
               >
-                {area.label} ({areaCounts[area.id]})
+                {area.label} ({areaCounts[area.id] || 0})
               </button>
             );
           })}
