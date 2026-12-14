@@ -4,6 +4,8 @@ import {
   answerFromLocalKnowledgeBase,
   isBackendUnavailableResponse,
   normalizeChatHistoryForApi,
+  parseBoldTextParts,
+  resolveApiUrl,
 } from './assistantLogic';
 import { CustomDetailingProduct } from './customProductsLogic';
 
@@ -38,27 +40,56 @@ test('normalizeChatHistoryForApi caps turns and always starts with user', () => 
   assert.ok(history.length <= 5);
 });
 
-test('isBackendUnavailableResponse distinguishes static 404/405 HTML from real JSON API errors', () => {
+test('isBackendUnavailableResponse catches Chrome PWA HTML 200 redirects, 502/503/504 cold starts, and static 404/405', () => {
+  assert.equal(isBackendUnavailableResponse(0, null, false), true);
+  assert.equal(isBackendUnavailableResponse(200, 'text/html; charset=utf-8', false), true);
+  assert.equal(isBackendUnavailableResponse(401, 'text/html', false), true);
   assert.equal(isBackendUnavailableResponse(404, 'text/html', false), true);
   assert.equal(isBackendUnavailableResponse(405, 'text/html; charset=utf-8', false), true);
   assert.equal(isBackendUnavailableResponse(502, 'text/html', false), true);
+  assert.equal(isBackendUnavailableResponse(503, 'application/json', true), true);
+  assert.equal(isBackendUnavailableResponse(504, 'text/plain', false), true);
   assert.equal(isBackendUnavailableResponse(429, 'application/json', true), false);
   assert.equal(isBackendUnavailableResponse(403, 'application/json', true), false);
   assert.equal(isBackendUnavailableResponse(500, 'application/json', true), false);
   assert.equal(isBackendUnavailableResponse(200, 'application/json', false), false);
 });
 
-test('answerFromLocalKnowledgeBase answers mixing, acid rain, headliner, and custom brand queries', () => {
+test('resolveApiUrl builds clean absolute origin URLs for standalone PWAs', () => {
+  assert.equal(
+    resolveApiUrl('/api/assistant/chat', 'https://edu-estetica.run.app'),
+    'https://edu-estetica.run.app/api/assistant/chat'
+  );
+  assert.equal(
+    resolveApiUrl('api/products/ai-draft', 'https://edu-estetica.run.app/'),
+    'https://edu-estetica.run.app/api/products/ai-draft'
+  );
+  assert.equal(resolveApiUrl('/api/assistant/chat', ''), '/api/assistant/chat');
+});
+
+test('parseBoldTextParts converts markdown bold cleanly without leaving stray asterisks', () => {
+  const segments = parseBoldTextParts('Use **V-Mol 1:50** na *sombra*.');
+  assert.deepEqual(segments, [
+    { text: 'Use ', bold: false },
+    { text: 'V-Mol 1:50', bold: true },
+    { text: ' na sombra.', bold: false },
+  ]);
+});
+
+test('answerFromLocalKnowledgeBase returns short, scannable answers for mixing, acid rain, headliner, and custom brands', () => {
   const mixReply = answerFromLocalKnowledgeBase('Posso misturar V-Mol com Izer no mesmo borrifador?');
   assert.match(mixReply, /Não misture/i);
+  assert.ok(mixReply.length < 280, 'Mixing reply should be short and fast to read');
 
   const mirrorReply = answerFromLocalKnowledgeBase('Como tirar chuva ácida de retrovisor sem risco?');
   assert.match(mirrorReply, /Prizm/i);
   assert.match(mirrorReply, /V-Cut/i);
+  assert.ok(mirrorReply.length < 280, 'Mirror reply should be short and fast to read');
 
   const roofReply = answerFromLocalKnowledgeBase('Qual diluição do Sintra Pro para limpar forro de teto?');
   assert.match(roofReply, /1:10/i);
   assert.match(roofReply, /teto/i);
+  assert.ok(roofReply.length < 280, 'Headliner reply should be short and fast to read');
 
   const customProducts: CustomDetailingProduct[] = [
     {

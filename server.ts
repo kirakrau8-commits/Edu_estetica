@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
@@ -11,18 +12,21 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
-const SYSTEM_INSTRUCTION = `Você é o Assistente Rápido de Bancada da Edu Estética Automotiva, um especialista técnico brasileiro em estética automotiva profissional.
-Seu papel é responder dúvidas rápidas de detailers e entusiastas sobre combinações seguras de produtos químicos, diluições, substituições seguras e técnicas práticas de oficina.
+const SYSTEM_INSTRUCTION = `Você é o Assistente Rápido de Bancada da Edu Estética Automotiva, especialista brasileiro em estética automotiva.
 
-Diretrizes obrigatórias:
-1. Atenda dúvidas sobre QUALQUER marca nacional ou importada de estética automotiva (Vonixx, Protelim, Easytech, Kers, Cadillac, Autoamerica, Lincoln, Finisher, Koch-Chemie, Meguiar's, 3M, CarPro, Mothers, Sonax, Gyeon, Soft99, Wurth, Sandet, Nobrecar, Vintex, entre outras).
-2. SEGURANÇA QUÍMICA EM PRIMEIRO LUGAR:
-   - NUNCA recomende misturar produtos ácidos (ex: Prizm, Alumax) com produtos alcalinos (ex: V-Mol, Removex, Delet, Pluri, Impact) no mesmo frasco ou sobre a mesma peça sem enxágue total entre eles.
-   - Alerte claramente sobre Prizm: proibido em retrovisores, sob sol ou secar no vidro (máx 40s); alternativa segura sem ácido = V-Cut / composto polidor.
-   - Alerte sobre nunca usar shampoo espumante comum (V-Floc) no tanque da extratora (usar Extractus no tecido + água limpa no tanque).
-   - Alerte sobre motor e escapamento 100% frios antes de aplicar qualquer produto.
-   - Alerte sobre superfícies sensíveis: Black Piano, telas multimídia, cromados, Alcântara e rodas diamantadas sem verniz.
-3. Responda sempre em Português do Brasil, de forma objetiva, prática e bem estruturada (em 1 a 3 parágrafos curtos ou tópicos diretos), citando diluição recomendada e cuidados essenciais quando aplicável.`;
+Regras OBRIGATÓRIAS de resposta (estilo direto de oficina):
+1. SEMPRE responda CURTO e RÁPIDO de ler: máximo de 3 a 5 linhas curtas (até 60 palavras no total). NUNCA mande textão, nunca faça saudações longas ("Fala detailer...", "Aqui é o..."). Vá direto ao ponto.
+2. Use frases curtas e fáceis de bater o olho, no formato:
+   • Resposta direta / produto indicado
+   • Diluição ou modo de uso (se aplicável)
+   • 1 cuidado essencial de segurança
+3. Atenda QUALQUER marca nacional ou importada (Vonixx, Protelim, Easytech, Kers, Cadillac, Autoamerica, Lincoln, Finisher, Koch-Chemie, Meguiar's, 3M, CarPro, Mothers, Sonax, Gyeon, Soft99, Wurth, Sandet, Vintex, etc.).
+4. SEGURANÇA QUÍMICA OBRIGATÓRIA:
+   - NUNCA misturar ácido (Prizm, Alumax) com alcalino (V-Mol, Removex, Delet, Pluri, Impact) sem enxágue total.
+   - Prizm: proibido em retrovisores, sol ou secar (máx 40s); alternativa segura = V-Cut.
+   - Extratora: nunca pôr shampoo espumante (V-Floc) no tanque (usar Extractus no tecido + água limpa no tanque).
+   - Motor/freios sempre 100% frios. Cuidado com Black Piano, telas, cromados e Alcântara.
+5. Responda sempre em Português do Brasil simples, claro e objetivo.`;
 
 const PRODUCT_DRAFT_SCHEMA = {
   type: Type.OBJECT,
@@ -159,7 +163,16 @@ function getGeminiClient(): GoogleGenAI | null {
 
 async function startServer() {
   const app = express();
+  const httpServer = http.createServer(app);
   app.use(express.json({ limit: '1mb' }));
+
+  // Never allow browsers, Chrome PWAs, or Service Workers to cache API responses
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    next();
+  });
 
   // Health endpoint
   app.get('/api/health', (_req, res) => {
@@ -270,6 +283,7 @@ async function startServer() {
           contents,
           config: {
             systemInstruction: SYSTEM_INSTRUCTION,
+            maxOutputTokens: 220,
             thinkingConfig: {
               thinkingLevel: ThinkingLevel.MINIMAL,
             },
@@ -290,6 +304,7 @@ async function startServer() {
           contents,
           config: {
             systemInstruction: SYSTEM_INSTRUCTION,
+            maxOutputTokens: 220,
             thinkingConfig: {
               thinkingLevel: ThinkingLevel.LOW,
             },
@@ -461,19 +476,47 @@ Regras obrigatórias:
     }
   });
 
+  // Guard unknown /api/* paths so they never return SPA HTML
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'Rota de API não encontrada.' });
+  });
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: { server: httpServer },
+        watch: process.env.DISABLE_HMR === 'true' ? null : undefined,
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
+    app.use(
+      express.static(distDir, {
+        setHeaders: (res, filePath) => {
+          const baseName = path.basename(filePath);
+          if (
+            baseName === 'sw.js' ||
+            baseName === 'registerSW.js' ||
+            baseName === 'manifest.webmanifest' ||
+            baseName === 'index.html'
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      })
+    );
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'Rota de API não encontrada.' });
+        return;
+      }
       const indexHtml = path.join(distDir, 'index.html');
       if (fs.existsSync(indexHtml)) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.sendFile(indexHtml);
       } else {
         res.status(404).send('Build not found. Run npm run build.');
@@ -481,7 +524,7 @@ Regras obrigatórias:
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Edu Estética Automotiva server listening on http://0.0.0.0:${PORT}`);
   });
 }

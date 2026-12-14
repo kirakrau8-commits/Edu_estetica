@@ -122,3 +122,17 @@ test('usePWAInstall pure helpers detect iOS user agents and standalone mode', ()
   assert.equal(isStandaloneDisplayMode(false, true), true);
   assert.equal(isStandaloneDisplayMode(false, false), false);
 });
+
+test('VitePWA Workbox bypasses /api/* with NetworkOnly and index.html has no duplicate manifest tag', () => {
+  const viteConfig = fs.readFileSync(path.resolve(process.cwd(), 'vite.config.ts'), 'utf-8');
+  assert.match(viteConfig, /handler:\s*['"]NetworkOnly['"]/);
+  assert.match(viteConfig, /url\.pathname\.includes\(['"]\/api\/['"]\)/);
+  assert.match(viteConfig, /cleanupOutdatedCaches:\s*true/);
+
+  const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf-8');
+  assert.equal(
+    /<link[^>]*rel=["']manifest["']/i.test(indexHtml),
+    false,
+    'index.html should not hardcode a second manifest link when VitePWA injects it'
+  );
+});

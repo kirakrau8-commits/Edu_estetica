@@ -1,10 +1,12 @@
 import {
   CategoryId,
   PhType,
+  VONIXX_PRODUCTS_CATALOG,
   VonixxCatalogItem,
 } from '../data/vonixxDatabase';
 import {
   PackageType,
+  PRO_DETAILER_CATALOG,
   ProAreaId,
   ProDetailerProduct,
 } from '../data/proDetailerCatalog';
@@ -503,4 +505,344 @@ export function detectAddProductIntent(rawMessage: string): {
   }
 
   return { isAddIntent: true, productQuery: extracted };
+}
+
+const KNOWN_DETAILING_BRANDS: string[] = [
+  "Meguiar's",
+  'Koch-Chemie',
+  'Chemical Guys',
+  'Turtle Wax',
+  'Bilt Hamber',
+  'Autoamerica',
+  'Soft99',
+  'CarPro',
+  'Easytech',
+  'Protelim',
+  'Cadillac',
+  'Finisher',
+  'Menzerna',
+  'Gtechniq',
+  'Nobrecar',
+  'Rodabrill',
+  'Mothers',
+  'Lincoln',
+  'Alcance',
+  'Proauto',
+  'Vonixx',
+  'Vintex',
+  'Sandet',
+  'Luxcar',
+  'Pérola',
+  'Perola',
+  'Brazzo',
+  'Sonax',
+  'Gyeon',
+  'Rupes',
+  'Wurth',
+  'Kers',
+  'Zacs',
+  '3M',
+];
+
+function extractVolumeFromQuery(query: string): {
+  volume: string;
+  cleanedQuery: string;
+  isGallon5L: boolean;
+} {
+  const volMatch = query.match(/\b(\d+(?:[.,]\d+)?)\s*(ml|l|litros?|g|kg)\b/i);
+  if (!volMatch) {
+    return { volume: '500ml', cleanedQuery: query.trim(), isGallon5L: false };
+  }
+  const numRaw = volMatch[1].replace(',', '.');
+  const unitRaw = volMatch[2].toLowerCase();
+  const normalizedUnit =
+    unitRaw.startsWith('l') ? 'L' : unitRaw === 'ml' ? 'ml' : unitRaw;
+  const volume = `${numRaw}${normalizedUnit}`;
+  const isGallon5L = normalizedUnit === 'L' && Number(numRaw) >= 4.5;
+  const cleanedQuery = query
+    .replace(volMatch[0], ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { volume, cleanedQuery, isGallon5L };
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function extractBrandAndName(cleanedQuery: string): {
+  brand: string;
+  name: string;
+} {
+  const normQuery = normalizeSearchText(cleanedQuery);
+
+  for (const candidateBrand of KNOWN_DETAILING_BRANDS) {
+    const normBrand = normalizeSearchText(candidateBrand);
+    const brandBoundary = new RegExp(`(^|\\s)${escapeRegExp(normBrand)}(\\s|$)`, 'i');
+    if (brandBoundary.test(normQuery)) {
+      const stripRegex = new RegExp(
+        `(^|\\s)${escapeRegExp(candidateBrand).replace(/'/g, "['’]?")}(\\s|$)`,
+        'i'
+      );
+      let remaining = cleanedQuery.replace(stripRegex, ' ').replace(/\s+/g, ' ').trim();
+      if (!remaining) {
+        // Retry accent-insensitive removal
+        const tokens = cleanedQuery.split(/\s+/);
+        const brandWords = normBrand.split(/\s+/);
+        remaining = tokens
+          .filter((tok) => !brandWords.includes(normalizeSearchText(tok)))
+          .join(' ')
+          .trim();
+      }
+      const canonicalBrand = candidateBrand === 'Perola' ? 'Pérola' : candidateBrand;
+      return {
+        brand: canonicalBrand,
+        name: remaining || cleanedQuery,
+      };
+    }
+  }
+
+  const words = cleanedQuery.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return {
+      brand: words[0],
+      name: words.slice(1).join(' '),
+    };
+  }
+
+  return {
+    brand: 'Marca Própria',
+    name: cleanedQuery || 'Novo Produto',
+  };
+}
+
+/**
+ * Deterministic local product sheet generator used when `/api/products/ai-draft`
+ * is unreachable (installed Chrome PWA offline, static GitHub Pages, or server
+ * cold-start/auth redirect). Supports ANY brand and matches built-in catalogs
+ * first to preserve real bottle images when available.
+ */
+export function buildLocalProductDraft(rawQuery: string): {
+  draft: CustomProductDraft;
+  matchedCatalog: boolean;
+} {
+  const query = rawQuery.trim();
+  const normQuery = normalizeSearchText(query);
+  const { volume, cleanedQuery, isGallon5L } = extractVolumeFromQuery(query);
+
+  // 1. Check Pro Multi-Brand Catalog first
+  for (const item of PRO_DETAILER_CATALOG) {
+    const normName = normalizeSearchText(item.name);
+    const normBrand = normalizeSearchText(item.brand);
+    if (
+      normName.length >= 3 &&
+      normQuery.includes(normName) &&
+      (!normBrand || normQuery.includes(normBrand) || normName.length >= 5)
+    ) {
+      const draft = normalizeAiProductPayload(
+        {
+          brand: item.brand,
+          name: item.name,
+          volume: /\d/.test(query) ? volume : item.volume,
+          isGallon5L: /\d/.test(query) ? isGallon5L : item.isGallon5L,
+          packageType: isGallon5L ? 'gallon' : item.packageType,
+          areaId: item.areaId,
+          phType: item.phType,
+          phLabel: item.phLabel,
+          dilution: item.dilution,
+          quickAction: item.quickAction,
+          whereToUse: AREA_TO_CATEGORY_MAP[item.areaId].label,
+          role: item.proTip,
+          avgPriceRange: item.avgPriceRange,
+          socialReason: item.socialReason,
+          imagePath: item.imagePath,
+          bottleStyle: {
+            bodyColor: '#18181b',
+            labelAccent: item.accentColor,
+            capColor: '#27272a',
+            bottleShape: packageTypeToBottleShape(
+              isGallon5L ? 'gallon' : item.packageType
+            ),
+          },
+        },
+        query
+      );
+      return { draft, matchedCatalog: true };
+    }
+  }
+
+  // 2. Check Vonixx Catalog when brand is Vonixx or unspecified
+  const { brand, name } = extractBrandAndName(cleanedQuery || query);
+  const isVonixxOrGeneric =
+    normalizeSearchText(brand) === 'vonixx' ||
+    normalizeSearchText(brand) === 'marca propria';
+
+  if (isVonixxOrGeneric) {
+    for (const item of VONIXX_PRODUCTS_CATALOG) {
+      const normName = normalizeSearchText(item.name);
+      if (normName.length >= 3 && normQuery.includes(normName)) {
+        const areaEntry = (
+          Object.entries(AREA_TO_CATEGORY_MAP) as Array<
+            [ProAreaId, { category: string; procedureId: string; label: string }]
+          >
+        ).find(([, meta]) => meta.category === item.relatedCategory);
+        const areaId: ProAreaId = areaEntry ? areaEntry[0] : 'lataria';
+        const draft = normalizeAiProductPayload(
+          {
+            brand: 'Vonixx',
+            name: item.name,
+            volume,
+            isGallon5L,
+            packageType: isGallon5L ? 'gallon' : 'bottle',
+            areaId,
+            phType: item.phType,
+            phLabel: item.phLabel,
+            dilution: item.dilution,
+            quickAction: item.quickAction,
+            whereToUse: item.whereToUse,
+            role: item.role,
+            imagePath: item.imagePath,
+            bottleStyle: item.bottleStyle,
+          },
+          query
+        );
+        return { draft, matchedCatalog: true };
+      }
+    }
+  }
+
+  // 3. Smart multi-brand keyword classification for ANY product of ANY brand
+  let areaId: ProAreaId = 'lataria';
+  let phType: PhType = 'neutro';
+  let dilution = 'Pronto Uso';
+  let quickAction = `Produto automotivo ${brand} para limpeza e cuidados na lataria`;
+  let whereToUse = 'Pintura automotiva limpa e na sombra';
+  let role = 'Aplique sempre na sombra, com a superfície fria, seguindo o rótulo do fabricante.';
+  let packageType: PackageType = isGallon5L ? 'gallon' : 'bottle';
+
+  if (/\b(couro|leather|hidracouro|higicouro)\b/.test(normQuery)) {
+    areaId = 'couro';
+    phType = /\b(hidra|condicion|creme|balm)\b/.test(normQuery) ? 'acabamento' : 'neutro';
+    quickAction =
+      phType === 'acabamento'
+        ? 'Hidrata, protege e devolve toque macio aos bancos de couro'
+        : 'Limpa bancos e peças de couro com segurança sem ressecar';
+    whereToUse = 'Bancos, volante e painéis revestidos em couro';
+    role = 'Use escova macia ou aplicador de espuma e remova excesso com microfibra limpa.';
+  } else if (/\b(extrator|estofad|tecido|carpete|extractus|teto)\b/.test(normQuery)) {
+    areaId = 'extratora';
+    phType = 'alcalino';
+    dilution = '1:10 a 1:20';
+    quickAction = 'Limpador de baixa espuma para higienização de bancos e estofados';
+    whereToUse = 'Bancos de tecido, carpetes e estofados automotivos';
+    role = 'Borrife no tecido, faça escovação leve e extraia usando apenas água limpa no tanque.';
+  } else if (/\b(vidro|glass|chuva acida|prizm|focus|glazy|cristaliza)\b/.test(normQuery)) {
+    areaId = 'vidros';
+    phType = /\b(chuva acida|prizm|acido|mancha)\b/.test(normQuery)
+      ? 'acido'
+      : /\b(cristaliza|repelente|selante)\b/.test(normQuery)
+      ? 'acabamento'
+      : 'neutro';
+    quickAction =
+      phType === 'acido'
+        ? 'Removedor de manchas de chuva ácida e marcas d’água em vidros'
+        : 'Limpeza e transparência sem manchas em vidros automotivos';
+    whereToUse = 'Para-brisa e vidros externos (nunca aplicar ácido em retrovisor)';
+    role =
+      phType === 'acido'
+        ? 'Trabalhe na sombra por no máximo 40s, sem deixar secar e nunca em retrovisores.'
+        : 'Aplique com microfibra própria para vidros em movimentos cruzados.';
+  } else if (/\b(pneu|tire|pretinho|shiny|pneu pretinho)\b/.test(normQuery)) {
+    areaId = 'pneus';
+    phType = 'acabamento';
+    quickAction = 'Renovador e condicionador de pneus com proteção contra ressecamento';
+    whereToUse = 'Pneus limpos e secos';
+    role = 'Aplique com aplicador de espuma após lavar bem o pneu para maior durabilidade.';
+  } else if (/\b(iron|ferroso|descontaminante|roda|wheel|alumax|bau|limpa bau)\b/.test(normQuery)) {
+    areaId = 'caixa-de-roda';
+    phType = /\b(alumax|acido|desincrust)\b/.test(normQuery)
+      ? 'acido'
+      : /\b(iron|ferroso)\b/.test(normQuery)
+      ? 'neutro'
+      : 'alcalino';
+    dilution = phType === 'neutro' ? 'Pronto Uso' : '1:5 a 1:10';
+    quickAction =
+      /\b(iron|ferroso)\b/.test(normQuery)
+        ? 'Descontaminante ferroso que dissolve fuligem de freio e oxidação'
+        : 'Limpador potente para rodas, caixas de roda e sujeira pesada';
+    whereToUse = 'Rodas, caixas de roda e partes inferiores (sempre frias)';
+    role = 'Aplique somente com rodas e freios 100% frios, na sombra, sem deixar secar.';
+  } else if (/\b(motor|engine|desengrax|solupan|impact|v-?mol|removex|pluri|green star)\b/.test(normQuery)) {
+    areaId = /\b(motor|engine|desengrax)\b/.test(normQuery) ? 'motor' : 'lataria';
+    phType = 'alcalino';
+    dilution = '1:10 a 1:50';
+    quickAction = 'Desengraxante / limpador alcalino concentrado para sujeira pesada';
+    whereToUse =
+      areaId === 'motor'
+        ? 'Cofre do motor frio, borrachas e peças engorduradas'
+        : 'Pré-lavagem pesada, caixas de roda, pneus e motor frio';
+    role = 'Use na sombra com motor frio, proteja componentes elétricos e nunca misture com ácido.';
+  } else if (/\b(painel|plastico|interior|apc|sintra|multi|intenso|restaurax|trim|cockpit)\b/.test(normQuery)) {
+    areaId = 'plasticos-internos';
+    phType = /\b(restaura|condicion|intenso|trim|silicone|revitaliz)\b/.test(normQuery)
+      ? 'acabamento'
+      : 'alcalino';
+    dilution = phType === 'acabamento' ? 'Pronto Uso' : '1:5 a 1:20';
+    quickAction =
+      phType === 'acabamento'
+        ? 'Revitalizador e protetor UV para plásticos com acabamento seco'
+        : 'Limpador multiuso (APC) para painel, portas e plásticos internos';
+    whereToUse = 'Painel, consoles, forros de porta e plásticos internos';
+    role = 'Borrife no pincel ou microfibra (evite telas e black piano) e dê acabamento seco.';
+  } else if (/\b(cera|wax|brilho|selante|vitrific|ceramic|coating|blend|makker|polidor|composto|lustrador|quick detail)\b/.test(normQuery)) {
+    areaId = 'lataria';
+    phType = 'acabamento';
+    if (/\b(pasta|paste|lata|g)\b/.test(normQuery) && !isGallon5L) {
+      packageType = 'tin';
+    } else if (/\b(spray|quick|fast)\b/.test(normQuery) && !isGallon5L) {
+      packageType = 'spray';
+    }
+    quickAction = 'Proteção e realce de brilho profundo com hidrorepelência para pintura';
+    whereToUse = 'Pintura automotiva limpa, seca e fria';
+    role = 'Aplique camada fina à sombra com aplicador de espuma e lustre com microfibra macia.';
+  } else if (/\b(shampoo|wash|lava|espuma|snow|floc|gold class)\b/.test(normQuery)) {
+    areaId = 'lataria';
+    phType = 'neutro';
+    dilution = '1:100 a 1:400';
+    quickAction = 'Shampoo automotivo de alta lubrificação que limpa sem agredir a proteção';
+    whereToUse = 'Pintura automotiva, vidros e carros com cera ou vitrificador';
+    role = 'Lave sempre na sombra no método 2 baldes ou Snow Foam com luva de microfibra.';
+  }
+
+  if (/\b(spray|borrifador|fast|ready)\b/.test(normQuery) && packageType === 'bottle') {
+    packageType = 'spray';
+  }
+
+  const draft = normalizeAiProductPayload(
+    {
+      brand,
+      name,
+      volume,
+      isGallon5L,
+      packageType,
+      areaId,
+      phType,
+      phLabel: PH_META_MAP[phType].label,
+      dilution,
+      quickAction,
+      whereToUse,
+      role,
+      avgPriceRange: isGallon5L ? 'R$ 85 – R$ 150' : 'R$ 35 – R$ 75',
+      imagePath: '',
+      bottleStyle: {
+        bodyColor: '#18181b',
+        labelAccent: PH_META_MAP[phType].defaultAccent,
+        capColor: '#27272a',
+        bottleShape: packageTypeToBottleShape(packageType),
+      },
+    },
+    query
+  );
+
+  return { draft, matchedCatalog: false };
 }

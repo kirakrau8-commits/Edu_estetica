@@ -86,23 +86,217 @@ export function normalizeChatHistoryForApi(
 }
 
 /**
- * Detects when the `/api/*` Express backend is absent (e.g. static GitHub Pages
- * hosting returning HTTP 404/405 HTML, or non-JSON proxy/gateway HTML page).
- * Genuine JSON errors from our backend (400/403/429/500) return `false`.
+ * Resolves `/api/*` endpoints cleanly against the current origin so installed
+ * Chrome PWAs launched with relative `start_url: "./"` never build broken paths.
+ */
+export function resolveApiUrl(
+  apiPath: string,
+  origin?: string
+): string {
+  const cleanPath = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
+  const resolvedOrigin =
+    origin !== undefined
+      ? origin
+      : typeof window !== 'undefined' &&
+        window.location?.origin &&
+        window.location.origin !== 'null'
+      ? window.location.origin
+      : '';
+
+  if (!resolvedOrigin || /^file:/i.test(resolvedOrigin)) {
+    return cleanPath;
+  }
+  return `${resolvedOrigin.replace(/\/+$/, '')}${cleanPath}`;
+}
+
+/**
+ * Detects when the `/api/*` Express backend is absent or intercepted (e.g.
+ * static GitHub Pages 404/405, Chrome PWA auth redirect returning 200 HTML,
+ * Service Worker fallback HTML, opaque status 0, or 502/503/504 cold start).
+ * Genuine JSON API errors (400/403/429/500 with `application/json`) return `false`.
  */
 export function isBackendUnavailableResponse(
   status: number,
   contentType: string | null | undefined,
   parsedHasJsonError: boolean
 ): boolean {
-  if (status === 404 || status === 405 || status === 501) {
+  if (
+    status === 0 ||
+    status === 404 ||
+    status === 405 ||
+    status === 501 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504
+  ) {
     return true;
   }
   const ct = (contentType || '').toLowerCase();
-  if (!parsedHasJsonError && !ct.includes('application/json') && status >= 400) {
+  if (!parsedHasJsonError && !ct.includes('application/json')) {
     return true;
   }
   return false;
+}
+
+export interface JsonPostResult<T> {
+  ok: boolean;
+  status: number;
+  contentType: string | null;
+  data: T;
+  backendUnavailable: boolean;
+  networkError: boolean;
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 0 || status === 502 || status === 503 || status === 504;
+}
+
+function delayMs(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = globalThis.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      globalThis.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
+ * Sends a JSON POST request hardened for installed Chrome PWAs:
+ * - bypasses browser/SW HTTP caches (`cache: 'no-store'`)
+ * - includes same-origin session cookies (`credentials: 'same-origin'`)
+ * - fast-fails when `navigator.onLine === false`
+ * - automatically retries once on transient cold-start / 5xx / network glitches
+ */
+export async function postJsonWithPwaRetry<T extends { error?: string }>(
+  apiPath: string,
+  payload: unknown,
+  options?: {
+    signal?: AbortSignal;
+    perAttemptTimeoutMs?: number;
+    maxRetries?: number;
+  }
+): Promise<JsonPostResult<T>> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      ok: false,
+      status: 0,
+      contentType: null,
+      data: {} as T,
+      backendUnavailable: true,
+      networkError: true,
+    };
+  }
+
+  const url = resolveApiUrl(apiPath);
+  const perAttemptTimeoutMs = options?.perAttemptTimeoutMs ?? 12000;
+  const maxRetries = options?.maxRetries ?? 1;
+  const externalSignal = options?.signal;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const attemptController = new AbortController();
+    const onExternalAbort = () => attemptController.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        return {
+          ok: false,
+          status: 0,
+          contentType: null,
+          data: {} as T,
+          backendUnavailable: true,
+          networkError: true,
+        };
+      }
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+    const timer = globalThis.setTimeout(
+      () => attemptController.abort(),
+      perAttemptTimeoutMs
+    );
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        credentials: 'same-origin',
+        cache: 'no-store',
+        body: JSON.stringify(payload),
+        signal: attemptController.signal,
+      });
+
+      const contentType = res.headers.get('content-type');
+      const data = (await res.json().catch(() => ({}))) as T;
+      const backendUnavailable = isBackendUnavailableResponse(
+        res.status,
+        contentType,
+        Boolean(data?.error)
+      );
+
+      if (attempt < maxRetries && isRetryableStatus(res.status)) {
+        await delayMs(650, externalSignal);
+        continue;
+      }
+
+      return {
+        ok: res.ok && !backendUnavailable,
+        status: res.status,
+        contentType,
+        data,
+        backendUnavailable,
+        networkError: false,
+      };
+    } catch {
+      if (externalSignal?.aborted) {
+        return {
+          ok: false,
+          status: 0,
+          contentType: null,
+          data: {} as T,
+          backendUnavailable: true,
+          networkError: true,
+        };
+      }
+      if (attempt < maxRetries) {
+        try {
+          await delayMs(650, externalSignal);
+          continue;
+        } catch {
+          // aborted while waiting
+        }
+      }
+      return {
+        ok: false,
+        status: 0,
+        contentType: null,
+        data: {} as T,
+        backendUnavailable: true,
+        networkError: true,
+      };
+    } finally {
+      globalThis.clearTimeout(timer);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+    }
+  }
+
+  return {
+    ok: false,
+    status: 0,
+    contentType: null,
+    data: {} as T,
+    backendUnavailable: true,
+    networkError: true,
+  };
 }
 
 const STOPWORDS = new Set([
@@ -149,10 +343,32 @@ function extractMeaningfulTokens(normalized: string): string[] {
     .filter((token) => token.length >= 3 && !STOPWORDS.has(token));
 }
 
+export interface TextSegment {
+  text: string;
+  bold: boolean;
+}
+
+/**
+ * Splits markdown `**bold**` markers into structured segments so chat bubbles
+ * display clean bold typography without raw asterisks.
+ */
+export function parseBoldTextParts(input: string): TextSegment[] {
+  if (!input) return [];
+  const parts = input.split(/(\*\*[^*]+\*\*)/g);
+  return parts
+    .filter((p) => p.length > 0)
+    .map((part) => {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        return { text: part.slice(2, -2), bold: true };
+      }
+      return { text: part.replace(/\*/g, ''), bold: false };
+    });
+}
+
 /**
  * Deterministic technical knowledge-base fallback used ONLY when the server
  * `/api/assistant/chat` is unavailable (e.g. static GitHub Pages or offline PWA).
- * Draws directly from the app's structured detailing database & user custom products.
+ * Always returns short, fast-to-read answers (3–4 short lines).
  */
 export function answerFromLocalKnowledgeBase(
   rawQuestion: string,
@@ -167,45 +383,46 @@ export function answerFromLocalKnowledgeBase(
       q
     )
   ) {
-    const mentionsExtractor = /extrator|tanque|v-?floc|shampoo/.test(q);
-    if (mentionsExtractor) {
+    if (/extrator|tanque|v-?floc|shampoo/.test(q)) {
       return (
-        '⚠️ **Regra de segurança (Extratora):** Nunca coloque shampoo comum espumante (como V-Floc) no tanque da extratora — o excesso de espuma pode entrar na turbina e queimar o motor.\n\n' +
-        '✅ **Como fazer com segurança:** Borrife **Extractus** (baixa espumação, diluição 1:10 a 1:20) direto no tecido, escove suavemente e use **apenas água limpa** no tanque da extratora.'
+        '🚫 **Não coloque shampoo comum na extratora.** A espuma pode queimar a turbina.\n' +
+        '• **Use:** Extractus (1:10 a 1:20) borrifado no tecido.\n' +
+        '• **Tanque:** Apenas água limpa.'
       );
     }
 
-    const mentionsIzerOrVmol = /izer|v-?mol|removex|prizm|alumax|delet|pluri|impact/.test(q);
-    if (mentionsIzerOrVmol) {
+    if (/izer|v-?mol|removex|prizm|alumax|delet|pluri|impact/.test(q)) {
       return (
-        '🚫 **Não misture produtos químicos no mesmo borrifador!** Mesmo quando um produto é neutro (como o Izer) e outro alcalino (como o V-Mol) ou ácido (como Prizm/Alumax), misturar fórmulas diferentes reduz a eficiência, altera o pH e pode causar manchas ou vapores irritantes.\n\n' +
-        '✅ **Ordem segura na bancada:** Aplique um produto por vez, respeite o tempo de ação (na sombra e superfície fria) e **enxágue 100% com água** antes de entrar com o próximo químico.'
+        '🚫 **Não misture no mesmo borrifador!** Misturar químicos altera o pH e pode manchar.\n' +
+        '• **Jeito certo:** Aplique um produto por vez na sombra.\n' +
+        '• **Segurança:** Enxágue 100% com água antes de passar o próximo.'
       );
     }
 
     const topAlert = DANGEROUS_MIX_ALERTS[0];
     return (
-      `🚫 **Regra de ouro de segurança química:** Nunca misture produtos de pH oposto no mesmo frasco ou sobre a mesma peça (${topAlert.mixTitle}).\n\n` +
-      `• **Risco:** ${topAlert.risk}\n` +
-      `• **Forma segura:** ${topAlert.safeAlternative}`
+      `🚫 **Nunca misture ácido com alcalino.**\n` +
+      `• **Risco:** Libera vapores e pode queimar a peça.\n` +
+      `• **Jeito certo:** ${topAlert.safeAlternative}`
     );
   }
 
   // 2. Acid rain / Side mirrors (retrovisores)
   if (/retrovisor|chuva acida|marca d.?agua|prizm/.test(q)) {
     return (
-      '⚠️ **Cuidado crítico com chuva ácida e retrovisores:** O **Prizm** (pH ácido) é **PROIBIDO em espelhos retrovisores** (queima o revestimento reflexivo) e nunca deve secar no vidro (máximo de **40 segundos**, sempre na sombra e com vidro frio).\n\n' +
-      '✅ **Alternativa segura para retrovisores:** Use composto polidor de corte/refino (como **V-Cut**, **V-20** ou polidor de vidro) aplicado com aplicador de espuma/microfibra em movimentos suaves e remova com microfibra limpa. Depois finalize os vidros com **Glazy** (técnica dos 2 panos Waffle).'
+      '⚠️ **Nunca use Prizm em retrovisor** (queima o espelho).\n' +
+      '• **Alternativa segura:** Composto polidor **V-Cut** ou **V-20** com aplicador de espuma.\n' +
+      '• **Nos vidros lisos:** Se usar Prizm, trabalhe na sombra e enxágue em até 40s.'
     );
   }
 
   // 3. Headliner (forro de teto)
   if (/forro de teto|teto/.test(q) && /sintra|limp|dilu|higien|teto/.test(q)) {
     return (
-      '✅ **Limpeza segura do forro de teto:**\n' +
-      '• **Produto & Diluição:** **Sintra Pro** diluído em **1:10** (ou **Sintra Fast** pronto uso).\n' +
-      '• **Técnica segura:** Borrife sempre na **microfibra limpa** (nunca direto no teto), faça movimentos suaves em uma única direção sem encharcar e seque na sequência com um segundo pano seco.\n' +
-      '⚠️ **Nunca use extratora nem encharque o forro de teto** — a umidade excessiva solta a cola e faz o tecido despencar.'
+      '✅ **Forro de teto sem descolar:**\n' +
+      '• **Produto:** Sintra Pro **1:10** (ou Sintra Fast pronto uso).\n' +
+      '• **Como aplicar:** Borrife no pano (nunca direto no teto) e seque logo em seguida.\n' +
+      '⚠️ Não use extratora e não encharque o tecido.'
     );
   }
 
@@ -213,19 +430,19 @@ export function answerFromLocalKnowledgeBase(
   if (/\bmotor\b|cofre/.test(q)) {
     return (
       '✅ **Limpeza segura de motor:**\n' +
-      '• **Regra nº 1:** O motor precisa estar **100% frio** antes de aplicar qualquer produto ou água.\n' +
-      '• **Produtos recomendados:** **V-Mol** (1:10 a 1:20), **Impact** (1:5 a 1:10) ou **Moto-V** (1:5 a 1:10), com ação mecânica de pincéis macios.\n' +
-      '• **Proteção:** Proteja módulos eletrônicos/alternador, evite jato de alta pressão colado nos chicotes e finalize após secar com **Verniz de Motor**.'
+      '• **Produtos:** V-Mol (1:10), Impact (1:5 a 1:10) ou Moto-V + pincel macio.\n' +
+      '• **Regra obrigatória:** Motor **100% frio** e proteja módulos e alternador.\n' +
+      '• **Acabamento:** Seque bem e aplique Verniz de Motor.'
     );
   }
 
   // 5. Leather seats (couro)
   if (/\bcouro\b|higicouro|hidracouro/.test(q)) {
     return (
-      '✅ **Cuidado seguro em bancos de couro:**\n' +
-      '• **Limpeza:** Use **Higicouro** (pronto uso) ou limpador específico de couro com escova de cerdas macias em movimentos circulares suaves, removendo a sujeira com microfibra limpa.\n' +
-      '• **Hidratação:** Com o couro seco, aplique **Hidracouro** (camada fina) e dê acabamento seco para não ficar escorregadio.\n' +
-      '⚠️ Evite APC alcalino forte ou álcool em gel no couro (resseca e desbota).'
+      '✅ **Bancos de couro:**\n' +
+      '• **Limpeza:** Higicouro (pronto uso) + escova macia + microfibra limpa.\n' +
+      '• **Hidratação:** Hidracouro em camada fina com o couro seco.\n' +
+      '⚠️ Nunca use APC alcalino forte ou álcool no couro.'
     );
   }
 
@@ -337,25 +554,13 @@ export function answerFromLocalKnowledgeBase(
   }
 
   candidates.sort((a, b) => b.score - a.score);
-  const uniqueTop: ScoredProduct[] = [];
-  const seen = new Set<string>();
-  for (const c of candidates) {
-    const key = normalizeSearchText(c.title);
-    if (!seen.has(key)) {
-      seen.add(key);
-      uniqueTop.push(c);
-    }
-    if (uniqueTop.length >= 2) break;
-  }
-
-  if (uniqueTop.length > 0) {
-    const lines = uniqueTop.map(
-      (p) =>
-        `• **${p.title}** (${p.phLabel})\n  - **Diluição:** ${p.dilution}\n  - **Função:** ${p.action}\n  - **Dica técnica:** ${p.tip}`
-    );
+  if (candidates.length > 0) {
+    const top = candidates[0];
     return (
-      `📋 **Consulta na Base Técnica Local (Edu Estética Automotiva):**\n\n${lines.join('\n\n')}\n\n` +
-      '⚠️ *Lembrete de bancada:* Trabalhe sempre na sombra, com a peça fria e sem misturar químicos ácidos com alcalinos.'
+      `✅ **${top.title}** (${top.phLabel})\n` +
+      `• **Diluição:** ${top.dilution}\n` +
+      `• **Para que serve:** ${top.action}\n` +
+      `⚠️ Use sempre na sombra e com a peça fria.`
     );
   }
 
@@ -366,9 +571,9 @@ export function answerFromLocalKnowledgeBase(
     );
     if (tokens.some((t) => hay.includes(t))) {
       return (
-        `🔍 **Diagnóstico: ${stain.symptom}** (${stain.area})\n` +
-        `• **Produto indicado:** ${stain.primaryProduct}${stain.secondaryProduct ? ` + ${stain.secondaryProduct}` : ''} (${stain.phLabel} · ${stain.dilution})\n` +
-        `• **Como resolver:** ${stain.quickSolution}\n` +
+        `🔍 **${stain.symptom}**\n` +
+        `• **Produto:** ${stain.primaryProduct} (${stain.dilution})\n` +
+        `• **Como fazer:** ${stain.quickSolution}\n` +
         `⚠️ **Evite:** ${stain.avoidNote}`
       );
     }
@@ -378,9 +583,8 @@ export function answerFromLocalKnowledgeBase(
     const hay = normalizeSearchText(`${emerg.title} ${emerg.first60Seconds}`);
     if (tokens.some((t) => hay.includes(t))) {
       return (
-        `🚨 **${emerg.title}** (${emerg.urgency})\n` +
-        `• **Primeiros 60s:** ${emerg.first60Seconds}\n` +
-        `• **Produtos:** ${emerg.productsNeeded.join(', ')}\n` +
+        `🚨 **${emerg.title}**\n` +
+        `• **Ação rápida:** ${emerg.first60Seconds}\n` +
         `⚠️ **Nunca faça:** ${emerg.neverDo}`
       );
     }
@@ -390,9 +594,9 @@ export function answerFromLocalKnowledgeBase(
     const hay = normalizeSearchText(`${trap.trapName} ${trap.smartAlternative}`);
     if (tokens.some((t) => hay.includes(t))) {
       return (
-        `⚠️ **Cuidado — ${trap.trapName}:**\n` +
-        `• **Por que evitar:** ${trap.damageCaused}\n` +
-        `✅ **Alternativa profissional:** ${trap.smartAlternative}`
+        `⚠️ **Evite: ${trap.trapName}**\n` +
+        `• **Problema:** ${trap.damageCaused}\n` +
+        `✅ **Use no lugar:** ${trap.smartAlternative}`
       );
     }
   }
@@ -403,21 +607,19 @@ export function answerFromLocalKnowledgeBase(
       const lightProds = proc.lightMode.products.map((p) => `${p.name} (${p.dilution})`).join(', ');
       const heavyProds = proc.heavyMode.products.map((p) => `${p.name} (${p.dilution})`).join(', ');
       return (
-        `🧰 **Protocolo: ${proc.title}**\n` +
-        `• **Sujeira Leve:** ${lightProds}\n` +
-        `• **Sujeira Pesada:** ${heavyProds}\n` +
-        `⚠️ **Cuidado:** Trabalhe sempre na sombra e com a superfície fria.`
+        `🧰 **${proc.title}**\n` +
+        `• **Leve:** ${lightProds}\n` +
+        `• **Pesada:** ${heavyProds}\n` +
+        `⚠️ Sempre na sombra e superfície fria.`
       );
     }
   }
 
-  // 8. General helpful guidance if question didn't match a specific catalog entry
+  // 8. Short fallback
   return (
-    '🧰 **Guia Rápido de Bancada (Modo Local):**\n' +
-    'Posso te ajudar com diluições, segurança química e protocolos de qualquer área do carro! Tente perguntar citando o produto ou a peça, por exemplo:\n' +
-    '• *"Qual diluição do V-Mol ou Sintra Pro?"*\n' +
-    '• *"Posso misturar ácido com alcalino?"*\n' +
-    '• *"Como tirar chuva ácida do retrovisor?"*\n' +
-    '• *"Como limpar motor ou bancos de couro?"*'
+    '🧰 Pergunte direto pelo **produto** ou **peça do carro**:\n' +
+    '• "Qual diluição do V-Mol?"\n' +
+    '• "Como limpar motor ou couro?"\n' +
+    '• "Como tirar chuva ácida do retrovisor?"'
   );
 }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildLocalProductDraft,
   createEmptyCustomProductDraft,
   customProductToProItem,
   customProductToVonixxItem,
@@ -160,4 +161,26 @@ test('supports ANY non-Vonixx brand without coercing to Vonixx and exposes it in
     brand: 'Vonixx',
   });
   assert.equal(onlyVonixx.length, 0);
+});
+
+test('buildLocalProductDraft works offline for any brand, 5L gallons, and built-in catalog products', () => {
+  const meg = buildLocalProductDraft("Meguiar's Gold Class Shampoo 473ml");
+  assert.equal(meg.draft.brand, "Meguiar's");
+  assert.match(meg.draft.name, /Gold Class/i);
+  assert.equal(meg.draft.volume, '473ml');
+  assert.equal(meg.draft.phType, 'neutro');
+  assert.equal(meg.draft.areaId, 'lataria');
+  assert.equal(validateCustomProductDraft(meg.draft).valid, true);
+
+  const sandet = buildLocalProductDraft('Sandet Limpa Baú 5L');
+  assert.equal(sandet.draft.brand, 'Sandet');
+  assert.equal(sandet.draft.volume, '5L');
+  assert.equal(sandet.draft.isGallon5L, true);
+  assert.equal(sandet.draft.packageType, 'gallon');
+  assert.equal(validateCustomProductDraft(sandet.draft).valid, true);
+
+  const vmol = buildLocalProductDraft('Vonixx V-Mol 500ml');
+  assert.equal(vmol.matchedCatalog, true);
+  assert.equal(vmol.draft.brand, 'Vonixx');
+  assert.ok(vmol.draft.imagePath.length > 0, 'Catalog match should preserve real bottle image');
 });

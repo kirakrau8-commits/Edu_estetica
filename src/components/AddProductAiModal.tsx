@@ -19,6 +19,7 @@ import {
 import { StockStatus } from '../data/workshopData';
 import {
   AREA_TO_CATEGORY_MAP,
+  buildLocalProductDraft,
   createEmptyCustomProductDraft,
   CustomDetailingProduct,
   CustomProductDraft,
@@ -28,6 +29,7 @@ import {
   PH_META_MAP,
   validateCustomProductDraft,
 } from '../utils/customProductsLogic';
+import { postJsonWithPwaRetry } from '../utils/assistantLogic';
 import { ProductPackageImage } from './ProductPackageImage';
 
 interface AddProductAiModalProps {
@@ -171,7 +173,6 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
     }
     const controller = new AbortController();
     abortControllerRef.current = controller;
-    const timeoutId = window.setTimeout(() => controller.abort(), 25000);
 
     setAiQuery(query);
     setAiLoading(true);
@@ -180,67 +181,46 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
     setFormErrors([]);
 
     try {
-      const res = await fetch('/api/products/ai-draft', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query }),
-        signal: controller.signal,
-      });
-
-      if (res.status === 404 || res.status === 405) {
-        setAiError(
-          'O preenchimento automático por IA precisa do servidor do app ativo (no GitHub Pages estático não há servidor de IA). Preencha os campos abaixo para salvar normalmente.'
-        );
-        return;
-      }
-
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        setAiError(
-          'O servidor de IA não está disponível neste endereço. Você pode preencher os dados abaixo e salvar normalmente.'
-        );
-        return;
-      }
-
-      const data = (await res.json().catch(() => ({}))) as {
+      const result = await postJsonWithPwaRetry<{
         product?: unknown;
         imageFound?: boolean;
         error?: string;
-      };
+      }>(
+        '/api/products/ai-draft',
+        { query },
+        {
+          signal: controller.signal,
+          perAttemptTimeoutMs: 12000,
+          maxRetries: 1,
+        }
+      );
 
-      if (!res.ok || !data.product) {
-        setAiError(
-          data.error ||
-            'Não foi possível preencher com IA agora. Você ainda pode preencher os campos manualmente abaixo.'
-        );
-        return;
+      if (controller.signal.aborted) return;
+
+      if (result.ok && result.data.product) {
+        try {
+          const normalized = normalizeAiProductPayload(result.data.product, query);
+          setDraft(normalized);
+          setAiFilledNotice(
+            result.data.imageFound
+              ? 'Ficha técnica completa e foto do produto encontradas pela IA! Confira e salve.'
+              : 'Ficha técnica completa preenchida pela IA! Você pode salvar assim ou anexar uma foto do celular.'
+          );
+          return;
+        } catch {
+          // fall through to local generator
+        }
       }
 
-      try {
-        const normalized = normalizeAiProductPayload(data.product, query);
-        setDraft(normalized);
-        setAiFilledNotice(
-          data.imageFound
-            ? 'Ficha técnica completa e foto do produto encontradas pela IA! Confira e salve.'
-            : 'Ficha técnica completa preenchida pela IA! Você pode salvar assim ou anexar uma foto do celular.'
-        );
-      } catch {
-        setAiError(
-          'A IA retornou dados incompletos para esse produto. Tente informar marca e nome ou preencha abaixo.'
-        );
-      }
-    } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        setAiError(
-          'A pesquisa da IA demorou mais que o esperado. Tente novamente em instantes ou preencha abaixo.'
-        );
-      } else {
-        setAiError(
-          'Erro de conexão com o servidor da IA. Verifique sua internet ou preencha os campos manualmente.'
-        );
-      }
+      // Seamless local fallback so installed Chrome PWAs / offline / static builds still fill the full product sheet!
+      const { draft: localDraft, matchedCatalog } = buildLocalProductDraft(query);
+      setDraft(localDraft);
+      setAiFilledNotice(
+        matchedCatalog
+          ? 'Ficha técnica e foto preenchidas pela base do app! Confira e salve.'
+          : 'Ficha técnica preenchida automaticamente pela base do app! Confira e salve ou anexe uma foto.'
+      );
     } finally {
-      window.clearTimeout(timeoutId);
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
       }

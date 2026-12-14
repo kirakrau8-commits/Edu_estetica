@@ -1,7 +1,32 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
+
+// Keep installed Chrome PWA service workers fresh so API fixes apply immediately
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  let swRegistration: ServiceWorkerRegistration | undefined;
+  registerSW({
+    immediate: true,
+    onRegisteredSW(_swUrl, registration) {
+      swRegistration = registration;
+    },
+  });
+
+  const checkSwUpdate = () => {
+    swRegistration?.update().catch(() => {
+      // ignore offline update check errors
+    });
+  };
+
+  window.addEventListener('online', checkSwUpdate);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      checkSwUpdate();
+    }
+  });
+}
 
 interface ErrorBoundaryState {
   hasError: boolean;
