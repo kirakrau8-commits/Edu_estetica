@@ -317,7 +317,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
         },
         {
           signal: controller.signal,
-          perAttemptTimeoutMs: isPdfRequest ? 22000 : PER_ATTEMPT_TIMEOUT_MS,
+            perAttemptTimeoutMs: isPdfRequest ? 22000 : 18000,
           maxRetries: 1,
         }
       );
@@ -420,6 +420,21 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
             retryPrompt: trimmed,
           },
         ]);
+      }
+    } catch (error) {
+      if (mountedRef.current && !controller.signal.aborted) {
+        const localReply = answerFromLocalKnowledgeBase(trimmed, customProducts);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `local-error-${Date.now()}`,
+            role: 'assistant',
+            text: localReply,
+            isLocalFallback: true,
+            retryPrompt: trimmed,
+          },
+        ]);
+        console.warn('[Assistente IA] Fallback local após erro inesperado:', error);
       }
     } finally {
       if (mountedRef.current) {

@@ -545,7 +545,9 @@ async function startServer() {
 
       let result: { reply: string; prontuario?: ProntuarioData } = { reply: '' };
       try {
-        result = await runChatInteraction('gemini-4-hydrogen');
+        // Use the lightweight model first for normal chat: it responds faster
+        // on mobile/PWA clients and avoids long waits when history is present.
+        result = await runChatInteraction('gemini-3.5-flash-lite');
       } catch (primaryErr) {
         const msg =
           primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
@@ -557,13 +559,13 @@ async function startServer() {
           throw primaryErr;
         }
         console.warn(
-          '[API /api/assistant/chat] Primary model failed, retrying fallback:',
+          '[API /api/assistant/chat] Fast model failed, retrying fallback:',
           msg
         );
       }
 
       if (!result.reply && !result.prontuario) {
-        result = await runChatInteraction('gemini-3.5-flash-lite');
+        result = await runChatInteraction('gemini-4-hydrogen');
       }
 
       if (!result.reply && !result.prontuario) {
