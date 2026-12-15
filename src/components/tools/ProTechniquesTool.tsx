@@ -52,12 +52,15 @@ export const ProTechniquesTool: React.FC<ProTechniquesToolProps> = ({
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 pb-4 mb-5 border-b border-[#27272a]">
         <div>
-          <h2 className="text-lg sm:text-xl font-bold text-zinc-100 flex items-center gap-2">
+          <h2 className="text-lg sm:text-xl font-bold text-zinc-100 flex items-center gap-2 flex-wrap">
             <Lightbulb className="w-5 h-5 text-amber-400 shrink-0" />
-            Técnicas &amp; Macetes de Detailer (Linha Vonixx)
+            <span>Técnicas &amp; Macetes de Bancada</span>
+            <span className="text-xs font-mono font-bold text-amber-300 bg-amber-500/12 border border-amber-500/30 px-2 py-0.5 rounded-md tabular-nums">
+              {PRO_TECHNIQUES_LIST.length} macetes
+            </span>
           </h2>
           <p className="text-sm text-zinc-400 mt-0.5">
-            Usos inteligentes, truques práticos de estúdio e combinações que resolvem problemas difíceis — como usar V-Cut para tirar chuva ácida de vidros e retrovisores sem risco.
+            Truques reais de profissionais para os perrengues que mais acontecem no dia a dia da estética automotiva.
           </p>
         </div>
 
@@ -83,7 +86,7 @@ export const ProTechniquesTool: React.FC<ProTechniquesToolProps> = ({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder='Buscar macete por produto ou problema (ex: "v-cut", "chuva ácida", "clay bar", "teto", "couro", "insulfilm")...'
+            placeholder='Buscar macete (ex: "passarinho", "cinto", "pelo", "black piano", "auréola", "leite", "v-cut")...'
             aria-label="Buscar técnicas e macetes de estética automotiva"
             className={`w-full pl-10 pr-10 ${
               workshopMode ? 'py-3.5 text-sm' : 'py-2.5 text-xs sm:text-sm'

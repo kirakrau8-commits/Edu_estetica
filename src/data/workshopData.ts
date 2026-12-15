@@ -1693,6 +1693,295 @@ export const PRO_TECHNIQUES_LIST: ProTechniqueItem[] = [
     relatedProcedureId: 'vidros-chuva-acida',
     keywords: ['glazy', 'dois panos', '2 panos', 'vidro', 'embaçado', 'mancha', 'waffle', 'parabrisa'],
   },
+  {
+    id: 'tech-fezes-passaro-compressa',
+    title: 'Compressa Úmida para Cocô de Passarinho e Insetos Secos (Sem Riscar)',
+    category: 'Manchas & SOS',
+    level: 'Essencial',
+    heroProduct: 'V-Floc',
+    secondaryProduct: 'V-Mol',
+    imagePath: '/imagens/v-floc.webp',
+    dilutionOrDose: 'V-Floc 1:20 ou V-Mol 1:50 em borrifador',
+    secretHook:
+      'Nunca tente raspar ou esfregar cocô de passarinho seco com o pano! Ele contém ácido úrico e pedrinhas que riscam fundo — o segredo pro é a compressa úmida por 4 minutos.',
+    whyItWorks:
+      'A umidade presa na microfibra ou papel-toalha reidrata e neutraliza a acidez sem evaporar rápido, soltando sementes e cascas de insetos para você levantar a sujeira em vez de arrastar no verniz.',
+    steps: [
+      'Coloque o carro na sombra e espere a lataria esfriar totalmente.',
+      'Encharque um pedaço de papel-toalha macio ou microfibra dobrada com solução de V-Floc (ou V-Mol leve 1:50) e pouse em cima da mancha.',
+      'Aguarde de 3 a 5 minutos para o resíduo amolecer por completo.',
+      'Puxe a compressa fechando para cima (como uma pinça, sem esfregar de lado), enxágue bem e reaplique proteção (Blend Spray) no local.',
+    ],
+    equipments: [
+      'Borrifador spray',
+      'Papel-toalha macio ou microfibra limpa',
+    ],
+    caution:
+      'Se o cocô ficou dias no sol e já deixou marca funda/esbranquiçada no verniz, a compressa remove o resíduo com segurança, mas a marca exigirá refino/polimento com V-Cut.',
+    relatedProcedureId: 'sos-manchas-problemas',
+    keywords: ['passarinho', 'coco', 'fezes', 'inseto', 'mosquito', 'compressa', 'verniz queimado', 'v-floc'],
+  },
+  {
+    id: 'tech-cera-esbranquicada-plastico',
+    title: 'Remover Cera ou Polidor Esbranquiçado em Plásticos e Borrachas',
+    category: 'Manchas & SOS',
+    level: 'Essencial',
+    heroProduct: 'Delet',
+    secondaryProduct: 'Restaurax',
+    imagePath: '/imagens/delet.png',
+    dilutionOrDose: 'Delet Pronto Uso + pincel de cerdas médias',
+    secretHook:
+      'Chegou carro com frisos e para-choques texturizados cheios de manchas brancas de cera velha? Delet no pincel (e borracha escolar branca nos cantos teimosos) limpa os poros na hora!',
+    whyItWorks:
+      'Ceras em pasta e massas de polir entram na textura porosa do plástico preto e secam virando pó branco. O Delet quebra o óleo/parafina que prende esse resíduo nos poros sem agredir o plástico.',
+    steps: [
+      'Proteja a pintura ao redor se necessário ou trabalhe com precisão usando pincel de cerdas médias.',
+      'Borrife Delet diretamente no pincel e faça movimentos circulares firmes sobre o plástico esbranquiçado por 30 a 40 segundos.',
+      'Remova a espuma com microfibra úmida e enxágue; se algum cantinho muito antigo resistir, passe uma borracha escolar branca macia seca sobre o ponto.',
+      'Com o plástico 100% limpo e seco, sele os poros aplicando Restaurax em camada fina.',
+    ],
+    equipments: [
+      'Pincel de detalhamento cerdas médias',
+      'Microfibra limpa',
+      'Borracha escolar branca macia (apoio para cantos antigos)',
+      'Aplicador de espuma para Restaurax',
+    ],
+    caution:
+      'Nunca passe apenas revitalizador por cima da cera branca sem limpar antes — o brilho some na primeira chuva e a mancha branca volta igual.',
+    relatedProcedureId: 'sos-manchas-problemas',
+    keywords: ['cera branca', 'plastico esbranquicado', 'mancha de cera', 'polidor no plastico', 'delet', 'restaurax', 'borracha escolar'],
+  },
+  {
+    id: 'tech-agua-escorrendo-frestas',
+    title: 'Fim da Água Escorrendo de Retrovisores, Maçanetas e Placa Depois de Seco',
+    category: 'Lataria',
+    level: 'Essencial',
+    heroProduct: 'Spell (Selante Rápido)',
+    secondaryProduct: 'Blend Spray Wax',
+    imagePath: '/imagens/spell.png',
+    dilutionOrDose: '1 borrifada por peça como auxílio de secagem',
+    secretHook:
+      'Secou o carro todo e 5 minutos depois escorre um fio d’água do retrovisor e da placa manchando a porta? O macete pro é soprar as frestas ANTES da secagem final e usar pano-armadilha.',
+    whyItWorks:
+      'Retrovisores, emblemas, lanternas e borrachas acumulam bolsas de água que só descem quando o carro vibra ou seca. Expulsar essa água antes do lustro final elimina 100% das marcas de escorrido.',
+    steps: [
+      'Logo após o enxágue final, passe soprador automotivo (ou ar comprimido com bico limpo) nos retrovisores, maçanetas, emblemas, lanternas, frisos e atrás da placa.',
+      'Se não tiver soprador, dê leves batidinhas com a ponta de uma microfibra seca dentro da fresta do retrovisor e deixe um paninho dobrado apoiado embaixo por 1 minuto.',
+      'Use 1 borrifada leve de Spell ou Blend Spray na toalha de secagem (drying aid) para deslizar mais fácil e aumentar a repelência.',
+      'Abra portas, porta-malas e tampa do tanque para secar as canaletas — é de lá que sai a água suja na entrega do carro.',
+    ],
+    equipments: [
+      'Soprador automotivo ou bico de ar comprimido',
+      'Toalha de secagem alta gramatura',
+      'Microfibra dedicada para batentes e frestas',
+    ],
+    caution:
+      'Nunca use a mesma toalha da lataria para secar os batentes de porta ou a parte de baixo da placa — ali sempre fica areia e graxa escondida.',
+    relatedProcedureId: 'lataria-lavagem',
+    keywords: ['agua escorrendo', 'retrovisor', 'escorrido', 'secagem', 'soprador', 'drying aid', 'emblema', 'placa', 'spell'],
+  },
+  {
+    id: 'tech-aureola-banco-tecido',
+    title: 'Como Evitar "Auréola" (Mancha de Borda) em Bancos de Tecido Claro',
+    category: 'Interior & Couro',
+    level: 'Intermediário',
+    heroProduct: 'Extractus',
+    secondaryProduct: 'Bactran',
+    imagePath: '/imagens/extractus.png',
+    dilutionOrDose: '1:15 a 1:20 (sempre no gomo inteiro do banco)',
+    secretHook:
+      'Limpou só a manchinha de café no banco cinza e, depois que secou, ficou uma borda amarelada em volta ("mapa")? Regra de ouro de estúdio: limpe SEMPRE de costura a costura!',
+    whyItWorks:
+      'A poeira fina escondida na espuma sobe por capilaridade junto com a água conforme o tecido seca e se acumula exatamente na linha onde a área molhada encontra a seca, criando a auréola.',
+    steps: [
+      'Aspire o banco inteiro a seco com muita paciência antes de molhar (tirar poeira seca evita lama interna).',
+      'Mesmo que a mancha seja pequena, pulverize Extractus de maneira uniforme em TODO o gomo do banco (de uma costura até a outra).',
+      'Faça escovação macia uniforme e extraia sobrepondo as passadas em 50% para não deixar faixas.',
+      'Finalize fazendo 2 passadas extras APENAS aspirando (sem apertar o gatilho de água) e coloque ventilação para secar rápido e por igual.',
+    ],
+    equipments: [
+      'Aspirador de pó',
+      'Extratora profissional',
+      'Escova macia para tecidos',
+      'Ventilador ou soprador térmico frio para secagem uniforme',
+    ],
+    caution:
+      'Evite encharcar demais a espuma interna do assento — além de causar auréola, demora dias para secar e pode gerar cheiro de mofo.',
+    relatedProcedureId: 'vapor-e-extratora',
+    keywords: ['aureola', 'mancha de borda', 'mapa no banco', 'banco claro', 'extratora', 'extractus', 'tecido', 'estofado'],
+  },
+  {
+    id: 'tech-cinto-seguranca-prendedor',
+    title: 'Limpeza de Cinto de Segurança Encardido (Truque do Prendedor)',
+    category: 'Interior & Couro',
+    level: 'Essencial',
+    heroProduct: 'Sintra Pro',
+    secondaryProduct: 'Extractus',
+    imagePath: '/imagens/sintra-pro.png',
+    dilutionOrDose: 'Sintra Pro 1:5 a 1:10',
+    secretHook:
+      'Cinto claro marrom de suor ou cinto preto duro que nem volta sozinho? Puxe tudo, trave com um prendedor no alto e só solte depois de 100% seco para não mofar o carretel!',
+    whyItWorks:
+      'A gordura das mãos e suor endurece a trama do cinto e trava o recolhedor. O Sintra Pro desengordura e devolve a maciez da fita, enquanto o prendedor impede a umidade de entrar no mecanismo interno.',
+    steps: [
+      'Puxe o cinto de segurança até o limite máximo e prenda um prendedor plástico firme (ou grampo sem dentes afiados) bem junto à coluna superior.',
+      'Borrife Sintra Pro 1:5 sobre a fita esticada (protegendo o banco com uma toalha atrás) e aguarde 1 minuto.',
+      'Esfregue no sentido do comprimento do cinto com escova macia ou microfibra úmida até sair toda a gordura.',
+      'Seque bem apertando o cinto entre duas microfibras secas (ou extraia com a extratora) e DEIXE ESTICADO até secar 100% antes de tirar o prendedor.',
+    ],
+    equipments: [
+      'Prendedor de plástico firme',
+      'Escova de cerdas macias',
+      '2 panos de microfibra secos',
+    ],
+    caution:
+      'JAMAIS solte o cinto úmido para dentro da coluna — além de mofar o rolo interno, a umidade enferruja a mola retrátil e trava o sistema de segurança.',
+    relatedProcedureId: 'interior-plasticos-ar',
+    keywords: ['cinto', 'cinto de seguranca', 'prendedor', 'encardido', 'sintra', 'nao recolhe', 'gordura'],
+  },
+  {
+    id: 'tech-shiny-sem-respingar',
+    title: 'Aplicar Shiny no Pneu Sem Respingar na Lataria (Zero Sling)',
+    category: 'Rodas & Borrachas',
+    level: 'Essencial',
+    heroProduct: 'Shiny',
+    secondaryProduct: 'Delet',
+    imagePath: '/imagens/shiny.png',
+    dilutionOrDose: 'Camada fina controlada + nivelamento após 5 min',
+    secretHook:
+      'Lavou carro branco e, quando o cliente saiu, o pneu espirrou pontinhos pretos na porta inteira? O segredo para zero respingo é descontaminar com Delet + tirar excesso dos sulcos!',
+    whyItWorks:
+      'O "sling" (respingo centrífugo) acontece quando o condicionador fica acumulado sobre sujeira velha ou empoçado nas letras e frisos laterais do pneu sem aderir à borracha limpa.',
+    steps: [
+      'Limpe o pneu antes com Delet até a espuma sair branca e espere a borracha secar 100% (aplicar no pneu molhado impede a ancoragem).',
+      'Coloque uma pequena quantidade de Shiny no aplicador de espuma e espalhe uniformemente em toda a lateral, entrando nas letras com pincel seco se necessário.',
+      'Aguarde de 5 a 10 minutos para o produto curar e ancorar nos poros da borracha.',
+      'Passe uma microfibra seca (dedicada para pneus) com toque bem leve sobre as letras e bordas para remover qualquer excesso acumulado antes do carro rodar.',
+    ],
+    equipments: [
+      'Aplicador de espuma para pneus',
+      'Microfibra preta/escura dedicada para nivelamento',
+    ],
+    caution:
+      'Nunca aplique Shiny na banda de rodagem do pneu (parte que encosta no asfalto) nem em motos — risco grave de derrapagem.',
+    relatedProcedureId: 'rodas-caixa-chassi',
+    keywords: ['shiny', 'pretinho', 'respingar', 'sling', 'pneu', 'porta suja', 'carro branco', 'delet'],
+  },
+  {
+    id: 'tech-pelo-pet-luva-borracha',
+    title: 'Remover Pelo de Cachorro Cravado no Carpete (Truque da Luva de Borracha)',
+    category: 'Interior & Couro',
+    level: 'Essencial',
+    heroProduct: 'Bactran',
+    secondaryProduct: 'Sanitize',
+    imagePath: '/imagens/bactran.png',
+    dilutionOrDose: 'Luva seca / escova de borracha + Bactran 1:10 no final',
+    secretHook:
+      'Pelo curto de cachorro cravado no carpete não sai nem com o aspirador mais forte! Antes de molhar qualquer coisa, passe luva nitrílica ou escova de borracha seca puxando em sentido único.',
+    whyItWorks:
+      'O atrito da borracha seca sobre o carpete gera eletricidade estática e agarra os pelos espetados na fibra, juntando tudo em "rolinhos" fáceis de aspirar em minutos.',
+    steps: [
+      'Comece com o carpete e porta-malas 100% SECOS (se molhar antes, o pelo gruda pior ainda na fibra).',
+      'Vista uma luva nitrílica/borracha (ou use escova/rodo de borracha para pets) e arraste sempre na mesma direção formando montes de pelos.',
+      'Vá aspirando os rolinhos acumulados com o bico fino do aspirador.',
+      'Depois que o carpete estiver sem pelos, higienize com Bactran 1:10 e finalize com Sanitize para eliminar 100% do odor de cachorro.',
+    ],
+    equipments: [
+      'Luva de borracha/nitrílica ou escova de borracha para pelos',
+      'Aspirador de pó com bico fenda',
+      'Borrifador com Bactran / Sanitize',
+    ],
+    caution:
+      'Em carpetes felpudos ou tecidos delicados, faça pressão moderada para não desfiar a trama; evite lâminas ou pedras abrasivas perto de plásticos e couros.',
+    relatedProcedureId: 'vapor-e-extratora',
+    keywords: ['pelo', 'cachorro', 'pet', 'gato', 'carpete', 'luva de borracha', 'estatica', 'odor pet', 'bactran'],
+  },
+  {
+    id: 'tech-black-piano-zero-risco',
+    title: 'Limpar e Proteger Colunas e Console Black Piano Sem Riscar',
+    category: 'Proteção & Polimento',
+    level: 'Intermediário',
+    heroProduct: 'Blend Ceramic & Carnauba Spray Wax',
+    secondaryProduct: 'Sintra Fast',
+    imagePath: '/imagens/blend-spray-wax.png',
+    dilutionOrDose: 'Lubrificação leve + 1 borrifada de Blend no pano',
+    secretHook:
+      'Black Piano (colunas externas e console do câmbio) risca só de passar pano seco! Nunca tire poeira a seco: sempre lubrifique com spray, use pincel ultramacio e sele com Blend.',
+    whyItWorks:
+      'O plástico acrílico Black Piano é muito mais mole que o verniz automotivo. Criar uma camada lubrificante impede que a poeira risque a peça, e o SiO2 do Blend reduz o atrito nas limpezas futuras.',
+    steps: [
+      'No exterior, dê jato de água (bico 40°) e espuma de V-Floc antes de encostar qualquer pincel ou luva nas colunas Black Piano.',
+      'No console interno, dê 1 borrifada fina de Sintra Fast em um pincel de cerdas ULTRAMACIAS para soltar a poeira dos cantos sem arranhar.',
+      'Remova o excesso com uma microfibra nova de corte a laser (sem costura) fazendo peso mínimo da mão.',
+      'Aplique 1 borrifada de Blend Spray Wax em uma microfibra limpa e dê lustro suave — deixa a superfície escorregadia e muito menos sujeita a marcas de dedo.',
+    ],
+    equipments: [
+      'Pincel de cerdas ultramacias (dedicado)',
+      'Microfibra nova corte a laser (sem costura)',
+    ],
+    caution:
+      'NUNCA use álcool puro, Prizm, Removex ou pincel de cerdas médias em Black Piano — riscam e opacam a peça imediatamente.',
+    relatedProcedureId: 'protecao-brilho',
+    keywords: ['black piano', 'coluna', 'console', 'riscar', 'pincel ultramacio', 'blend', 'sintra fast', 'marca de dedo'],
+  },
+  {
+    id: 'tech-haze-cera-carro-preto',
+    title: 'Corrigir Manchas Oleosas de Cera / "Haze" em Pintura Preta',
+    category: 'Proteção & Polimento',
+    level: 'Intermediário',
+    heroProduct: 'Revelax (Revelador de Hologramas)',
+    secondaryProduct: 'Blend Spray Wax',
+    imagePath: '/imagens/revelax.png',
+    dilutionOrDose: '1 borrifada fina no pano seco (técnica de nivelamento)',
+    secretHook:
+      'Passou cera ou selante em carro preto/escuro e ficaram manchas embaçadas que só mudam de lugar quando você passa o pano? Não force o pano seco — use a regra de ouro do nivelamento!',
+    whyItWorks:
+      'O "haze" acontece por excesso de produto, alta umidade do ar ou pintura morna. Esfregar pano seco apenas arrasta a gordura e pode riscar o verniz; reativar com névoa mínima ou limpar com Revelax resolve em segundos.',
+    steps: [
+      'Confira a peça contra a luz de inspeção (ou lanterna) para localizar exatamente onde ficou o excesso oleoso.',
+      'Para cera/selante recém-aplicado: dê 1 borrifada bem leve de água filtrada (ou do próprio Blend Spray) numa microfibra limpa, passe suavemente sobre a mancha e lustre na hora com um segundo pano 100% seco.',
+      'Se a mancha persistir por excesso pesado de produto antigo, borrife Revelax na microfibra limpa, passe na área para nivelar o excesso de óleo e reaplique uma camada ultrafina de cera na sombra.',
+      'Vire sempre o lado da microfibra a cada peça — pano saturado de cera é a causa nº 1 de manchas em carro preto.',
+    ],
+    equipments: [
+      '2 panos de microfibra limpos e secos (sem costura)',
+      'Luz de inspeção ou lanterna',
+    ],
+    caution:
+      'Nunca aplique cera em lataria quente nem exagere na quantidade — quanto mais fina a camada, maior o brilho e zero manchas.',
+    relatedProcedureId: 'protecao-brilho',
+    keywords: ['haze', 'mancha de cera', 'carro preto', 'oleoso', 'embacado', 'revelax', 'nivelamento', 'blend'],
+  },
+  {
+    id: 'tech-leite-vomito-protocolo-real',
+    title: 'Protocolo Real para Cheiro de Leite Derramado, Vômito ou Urina',
+    category: 'Manchas & SOS',
+    level: 'Avançado',
+    heroProduct: 'Oxi-Sanitizante',
+    secondaryProduct: 'Bactran + Extractus',
+    imagePath: '/imagens/oxi-sanitizante.png',
+    dilutionOrDose: 'Bactran 1:5 (10 min de ação) + Extractus 1:10 + Oxi-Sanitizante',
+    secretHook:
+      'Derramou leite ou vômito no carro? NUNCA comece jogando água quente ou só perfume — a água quente cozinha a proteína na espuma e o cheiro volta pior no sol! Mate a bactéria primeiro.',
+    whyItWorks:
+      'O odor insuportável de leite azedo, vômito ou urina vem de bactérias se alimentando de matéria orgânica dentro da espuma do banco ou sob o carpete. Só bactericida + extração profunda + oxidação elimina na raiz.',
+    steps: [
+      'Remova o excesso sólido/líquido a seco com papel-toalha ou aspirador de líquidos sem espalhar para os lados (use água FRIA se precisar enxaguar).',
+      'Aplique Bactran diluído 1:5 na área afetada, escove suavemente e deixe agir por 8 a 10 minutos para quebrar gordura orgânica e bactérias.',
+      'Faça extração profunda com Extractus (1:10) repetindo até a água aspirada sair limpa e sem cheiro.',
+      'Com o local quase seco, aplique Oxi-Sanitizante (ou Sanitize) seguindo o rótulo, faça a secagem completa com ventilação e, se escorreu para baixo do carpete, levante a borda para limpar o feltro.',
+    ],
+    equipments: [
+      'Luva nitrílica e máscara',
+      'Extratora profissional',
+      'Escova macia',
+      'Ventilador para secagem total',
+    ],
+    caution:
+      'Se o líquido atravessou o carpete e atingiu o feltro antirruído embaixo, limpar só por cima não resolve — é preciso levantar o carpete para neutralizar o feltro.',
+    relatedProcedureId: 'sos-manchas-problemas',
+    keywords: ['leite', 'vomito', 'urina', 'xixi', 'cheiro forte', 'azedo', 'bactran', 'oxi-sanitizante', 'odor organico'],
+  },
 ];
 
 

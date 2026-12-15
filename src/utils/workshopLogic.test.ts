@@ -188,10 +188,13 @@ test('3D sports coupe performance budget enforces shadows off, DPR <= 1.5, 2 lig
   assert.equal(computeEffectivePixelRatio(2, true), 1);
 });
 
-test('PRO_TECHNIQUES_LIST links valid procedures and filterProTechniques finds V-Cut acid rain trick and category filters', () => {
-  assert.ok(PRO_TECHNIQUES_LIST.length >= 10);
+test('PRO_TECHNIQUES_LIST links valid procedures and filterProTechniques finds V-Cut and new pro workbench tricks', () => {
+  assert.ok(PRO_TECHNIQUES_LIST.length >= 22, `Expected >= 22 macetes, got ${PRO_TECHNIQUES_LIST.length}`);
+  const seenIds = new Set<string>();
   const validIds = new Set(PROCEDURES_DATABASE.map((p) => p.id));
   for (const tech of PRO_TECHNIQUES_LIST) {
+    assert.equal(seenIds.has(tech.id), false, `Duplicate technique id: ${tech.id}`);
+    seenIds.add(tech.id);
     assert.ok(validIds.has(tech.relatedProcedureId), `Invalid technique procedureId: ${tech.relatedProcedureId}`);
     assert.ok(tech.steps.length >= 3);
   }
@@ -202,6 +205,24 @@ test('PRO_TECHNIQUES_LIST links valid procedures and filterProTechniques finds V
   });
   assert.equal(vcutGlass.length, 1);
   assert.equal(vcutGlass[0].id, 'tech-vcut-chuva-acida');
+
+  const petHair = filterProTechniques(PRO_TECHNIQUES_LIST, {
+    query: 'pelo cachorro',
+    category: 'Todos',
+  });
+  assert.ok(petHair.some((t) => t.id === 'tech-pelo-pet-luva-borracha'));
+
+  const seatBelt = filterProTechniques(PRO_TECHNIQUES_LIST, {
+    query: 'cinto',
+    category: 'Interior & Couro',
+  });
+  assert.ok(seatBelt.some((t) => t.id === 'tech-cinto-seguranca-prendedor'));
+
+  const blackPiano = filterProTechniques(PRO_TECHNIQUES_LIST, {
+    query: 'black piano',
+    category: 'Proteção & Polimento',
+  });
+  assert.ok(blackPiano.some((t) => t.id === 'tech-black-piano-zero-risco'));
 
   const glassCategory = filterProTechniques(PRO_TECHNIQUES_LIST, {
     query: '',
