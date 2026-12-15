@@ -151,6 +151,19 @@ function isRetryableStatus(status: number): boolean {
   return status === 0 || status === 502 || status === 503 || status === 504;
 }
 
+/**
+ * GitHub Pages serves only the Vite static bundle; it cannot execute the
+ * Express server that owns /api/*, so skip the doomed request and let the
+ * chat use its local technical knowledge base immediately.
+ */
+export function isStaticGithubPagesHost(hostname?: string): boolean {
+  const host =
+    hostname ??
+    (typeof window !== 'undefined' ? window.location?.hostname : undefined) ??
+    '';
+  return host.toLowerCase().endsWith('.github.io');
+}
+
 function delayMs(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -185,7 +198,10 @@ export async function postJsonWithPwaRetry<T extends { error?: string }>(
     maxRetries?: number;
   }
 ): Promise<JsonPostResult<T>> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  if (
+    (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+    isStaticGithubPagesHost()
+  ) {
     return {
       ok: false,
       status: 0,

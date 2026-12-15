@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   answerFromLocalKnowledgeBase,
   isBackendUnavailableResponse,
+  isStaticGithubPagesHost,
   normalizeChatHistoryForApi,
   parseBoldTextParts,
   resolveApiUrl,
@@ -65,6 +66,12 @@ test('resolveApiUrl builds clean absolute origin URLs for standalone PWAs', () =
     'https://edu-estetica.run.app/api/products/ai-draft'
   );
   assert.equal(resolveApiUrl('/api/assistant/chat', ''), '/api/assistant/chat');
+});
+
+test('isStaticGithubPagesHost detects the static host that has no Express API', () => {
+  assert.equal(isStaticGithubPagesHost('kirakrau8-commits.github.io'), true);
+  assert.equal(isStaticGithubPagesHost('www.github.io'), true);
+  assert.equal(isStaticGithubPagesHost('edu-estetica.example.com'), false);
 });
 
 test('parseBoldTextParts converts markdown bold cleanly without leaving stray asterisks', () => {
