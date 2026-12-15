@@ -144,6 +144,28 @@ export function isBackendUnavailableResponse(
   return false;
 }
 
+/**
+ * Returns false for empty values or unconfigured template/container sentinel
+ * placeholders (e.g. `__AI_STUDIO_...`, `MY_GEMINI_API_KEY`, `YOUR_API_KEY`)
+ * so the server never sends a placeholder token to Google APIs (preventing 401).
+ */
+export function isConfiguredGeminiApiKey(
+  rawKey: string | undefined | null
+): boolean {
+  if (typeof rawKey !== 'string') return false;
+  const trimmed = rawKey.trim();
+  if (trimmed.length < 10) return false;
+  if (trimmed.startsWith('__') || trimmed.endsWith('__')) return false;
+  if (
+    /^(MY_GEMINI_API_KEY|YOUR_GEMINI_API_KEY|YOUR_API_KEY|PLACEHOLDER|REPLACE_ME|CHANGE_ME|NONE|NULL|UNDEFINED)$/i.test(
+      trimmed
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export interface JsonPostResult<T> {
   ok: boolean;
   status: number;

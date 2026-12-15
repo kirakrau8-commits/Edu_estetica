@@ -14,6 +14,8 @@ import {
   Database,
   Sun,
   Moon,
+  Building2,
+  Save,
 } from 'lucide-react';
 import {
   buildLocalProductDraft,
@@ -30,6 +32,20 @@ import {
 } from '../../utils/assistantLogic';
 import { resolveAssetPath } from '../../utils/assetPath';
 import { ProductPackageImage } from '../ProductPackageImage';
+import {
+  buildLocalProntuarioFromPrompt,
+  detectProntuarioPdfIntent,
+  normalizeProntuarioData,
+  ProntuarioData,
+} from '../../utils/prontuarioLogic';
+import { downloadProntuarioPdf } from '../../utils/prontuarioPdfGenerator';
+import { ProntuarioPdfCard } from './ProntuarioPdfCard';
+import {
+  consumeNextOsNumber,
+  loadStudioProfile,
+  saveStudioProfile,
+  StudioContactProfile,
+} from '../../utils/studioProfileLogic';
 
 export type ChatThemeMode = 'light' | 'dark';
 
@@ -43,9 +59,12 @@ export interface ChatMsg {
   isLocalFallback?: boolean;
   retryPrompt?: string;
   addedProduct?: CustomDetailingProduct;
+  prontuario?: ProntuarioData;
+  pdfAutoDownloaded?: boolean;
 }
 
 const STARTER_QUESTIONS = [
+  'Gera um PDF pro cliente Ricardo Almeida, tel (62) 98541-7326, SUV placa RTA-2B41: V-Floc, V-Total e Impact, R$ 380 no Pix',
   'Posso misturar V-Mol com Izer?',
   'Como tirar chuva ácida de retrovisor?',
   'Diluição do Sintra Pro para teto?',
@@ -119,11 +138,16 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
 }) => {
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [chatTheme, setChatTheme] = useState<ChatThemeMode>(getInitialChatTheme);
+  const [studioProfile, setStudioProfile] =
+    useState<StudioContactProfile>(loadStudioProfile);
+  const [contactEditorOpen, setContactEditorOpen] = useState<boolean>(false);
+  const [contactDraft, setContactDraft] =
+    useState<StudioContactProfile>(loadStudioProfile);
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Olá! Pergunte sobre **diluições, produtos de qualquer marca ou segurança** — respondo curto e direto. Também posso adicionar produtos no estoque para você!',
+      text: 'Olá! Pergunte sobre **diluições, produtos ou segurança** — ou peça para **gerar o Prontuário / Ordem de Serviço em PDF** com sua logo e contatos (em A4, 80mm ou 58mm)!',
     },
   ]);
   const [input, setInput] = useState<string>('');
@@ -135,6 +159,18 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
 
   const coverBgSrc = resolveAssetPath(SITE_COVER_BG_PATH);
   const isDark = chatTheme === 'dark';
+
+  const openContactEditor = () => {
+    setContactDraft(studioProfile);
+    setContactEditorOpen(true);
+  };
+
+  const handleSaveContactProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    const saved = saveStudioProfile(contactDraft);
+    setStudioProfile(saved);
+    setContactEditorOpen(false);
+  };
 
   const handleSelectChatTheme = (nextTheme: ChatThemeMode) => {
     setChatTheme(nextTheme);
@@ -261,10 +297,14 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
       return;
     }
 
-    setLoadingLabel('Respondendo...');
+    const isPdfRequest = detectProntuarioPdfIntent(trimmed);
+    setLoadingLabel(
+      isPdfRequest ? 'Gerando Prontuário em PDF...' : 'Respondendo...'
+    );
     try {
       const result = await postJsonWithPwaRetry<{
         reply?: string;
+        prontuario?: unknown;
         error?: string;
       }>(
         '/api/assistant/chat',
@@ -274,20 +314,94 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
         },
         {
           signal: controller.signal,
-          perAttemptTimeoutMs: PER_ATTEMPT_TIMEOUT_MS,
+          perAttemptTimeoutMs: isPdfRequest ? 22000 : PER_ATTEMPT_TIMEOUT_MS,
           maxRetries: 1,
         }
       );
 
       if (!mountedRef.current) return;
 
-      if (result.ok && result.data.reply) {
+      if (result.ok && (result.data.reply || result.data.prontuario)) {
+        let normalizedProntuario: ProntuarioData | undefined;
+        let autoDownloaded = false;
+
+        if (result.data.prontuario) {
+          const baseProntuario = normalizeProntuarioData(
+            result.data.prontuario
+          );
+          const assignedOs = baseProntuario.numeroOS || consumeNextOsNumber();
+          normalizedProntuario = {
+            ...baseProntuario,
+            numeroOS: assignedOs,
+          };
+          setStudioProfile(loadStudioProfile());
+          try {
+            await downloadProntuarioPdf(normalizedProntuario, {
+              format: 'a4',
+              studio: studioProfile,
+            });
+            autoDownloaded = true;
+          } catch (pdfErr) {
+            console.warn('Auto-download PDF falhou, botão manual disponível:', pdfErr);
+          }
+        }
+
+        const fallbackConfirmText = normalizedProntuario
+          ? `Prontuário em PDF gerado para **${normalizedProntuario.cliente}** (${normalizedProntuario.veiculo}).`
+          : '';
+
         setMessages((prev) => [
           ...prev,
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
-            text: result.data.reply!,
+            text: result.data.reply || fallbackConfirmText,
+            prontuario: normalizedProntuario,
+            pdfAutoDownloaded: autoDownloaded,
+          },
+        ]);
+      } else if (isPdfRequest) {
+        // Offline / installed Chrome PWA fallback: still builds and downloads the real PDF strictly from user input!
+        const baseLocal = buildLocalProntuarioFromPrompt(
+          trimmed,
+          historyPayload,
+          customProducts
+        );
+        const localProntuario: ProntuarioData = {
+          ...baseLocal,
+          numeroOS: baseLocal.numeroOS || consumeNextOsNumber(),
+        };
+        const latestProfile = loadStudioProfile();
+        setStudioProfile(latestProfile);
+        let autoDownloaded = false;
+        try {
+          await downloadProntuarioPdf(localProntuario, {
+            format: 'a4',
+            studio: latestProfile,
+          });
+          autoDownloaded = true;
+        } catch (pdfErr) {
+          console.warn('Auto-download PDF local falhou:', pdfErr);
+        }
+
+        const clientLabel =
+          localProntuario.cliente !== 'Não informado'
+            ? `para **${localProntuario.cliente}**`
+            : 'do serviço';
+        const vehicleLabel =
+          localProntuario.veiculo !== 'Não informado'
+            ? ` (${localProntuario.veiculo})`
+            : '';
+
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `local-pdf-${Date.now()}`,
+            role: 'assistant',
+            text: `Prontuário em PDF gerado ${clientLabel}${vehicleLabel} (OS ${localProntuario.numeroOS}). Escolha **A4 Completo**, **80mm** ou **58mm** abaixo.`,
+            isLocalFallback: true,
+            prontuario: localProntuario,
+            pdfAutoDownloaded: autoDownloaded,
           },
         ]);
       } else {
@@ -307,6 +421,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
     } finally {
       if (mountedRef.current) {
         setLoading(false);
+        setLoadingLabel('Respondendo...');
       }
     }
   };
@@ -425,6 +540,22 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
               <span>Escuro</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={openContactEditor}
+            title="Configurar dados da estética para sair no PDF"
+            aria-label="Configurar dados de contato para o PDF"
+            data-testid="open-studio-contact-btn"
+            className={`inline-flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer ${
+              isDark
+                ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700'
+                : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border border-zinc-300'
+            }`}
+          >
+            <Building2 className="w-4 h-4 text-red-500 shrink-0" />
+            <span className="hidden lg:inline">Meus Dados PDF</span>
+          </button>
 
           <button
             type="button"
@@ -656,6 +787,15 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
                       )}
                     </div>
                   )}
+                  {msg.prontuario && (
+                    <ProntuarioPdfCard
+                      prontuario={msg.prontuario}
+                      studioProfile={studioProfile}
+                      isDark={isDark}
+                      autoDownloaded={msg.pdfAutoDownloaded}
+                      onEditStudioProfile={openContactEditor}
+                    />
+                  )}
                 </div>
               </div>
             );
@@ -700,8 +840,8 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={loading}
-          aria-label="Perguntar ou pedir para adicionar produto ao Assistente IA"
-          placeholder="Digite sua dúvida ou produto..."
+          aria-label="Perguntar, cadastrar produto ou gerar Prontuário PDF no Assistente IA"
+          placeholder="Pergunte, cadastre produto ou peça um PDF pro cliente..."
           className={`flex-1 min-w-0 px-4 py-3.5 text-base font-semibold rounded-xl border-2 focus:outline-none shadow-xs ${
             isDark
               ? 'bg-[#18181b] border-zinc-700 focus:border-blue-500 text-zinc-100 placeholder:text-zinc-400'
@@ -718,6 +858,226 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
           <span className="hidden sm:inline">Enviar</span>
         </button>
       </form>
+
+      {/* Studio Contact Profile Editor Modal (saved in localStorage for every PDF) */}
+      {contactEditorOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Meus Dados de Contato para o PDF"
+          data-testid="studio-contact-modal"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs"
+        >
+          <form
+            onSubmit={handleSaveContactProfile}
+            className={`w-full max-w-lg rounded-2xl border-2 shadow-2xl overflow-hidden ${
+              isDark
+                ? 'bg-[#111218] border-zinc-700 text-zinc-100'
+                : 'bg-white border-zinc-300 text-zinc-950'
+            }`}
+          >
+            <div
+              className={`px-5 py-3.5 border-b flex items-center justify-between ${
+                isDark
+                  ? 'bg-[#09090b] border-zinc-800'
+                  : 'bg-zinc-950 border-zinc-800 text-white'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Building2 className="w-5 h-5 text-red-500" />
+                <div>
+                  <h3 className="text-base font-extrabold text-white m-0">
+                    Meus Dados no PDF
+                  </h3>
+                  <p className="text-xs text-zinc-400 m-0">
+                    Saem automaticamente em todos os PDFs (A4, 80mm e 58mm)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setContactEditorOpen(false)}
+                aria-label="Fechar editor de contatos"
+                className="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-zinc-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 max-h-[70dvh] overflow-y-auto">
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider mb-1">
+                  Nome da Estética
+                </label>
+                <input
+                  type="text"
+                  value={contactDraft.nomeEstetica}
+                  onChange={(e) =>
+                    setContactDraft((d) => ({ ...d, nomeEstetica: e.target.value }))
+                  }
+                  placeholder="Edu Estética Automotiva"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-semibold ${
+                    isDark
+                      ? 'bg-zinc-900 border-zinc-700 text-white'
+                      : 'bg-zinc-50 border-zinc-300 text-zinc-950'
+                  }`}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-extrabold uppercase tracking-wider mb-1">
+                    WhatsApp / Telefone
+                  </label>
+                  <input
+                    type="text"
+                    data-testid="studio-input-whatsapp"
+                    value={contactDraft.whatsapp}
+                    onChange={(e) =>
+                      setContactDraft((d) => ({ ...d, whatsapp: e.target.value }))
+                    }
+                    placeholder="(62) 99118-0436"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-semibold ${
+                      isDark
+                        ? 'bg-zinc-900 border-zinc-700 text-white'
+                        : 'bg-zinc-50 border-zinc-300 text-zinc-950'
+                    }`}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold uppercase tracking-wider mb-1">
+                    Instagram
+                  </label>
+                  <input
+                    type="text"
+                    data-testid="studio-input-instagram"
+                    value={contactDraft.instagram}
+                    onChange={(e) =>
+                      setContactDraft((d) => ({ ...d, instagram: e.target.value }))
+                    }
+                    placeholder="@eduesteticaautomotiva"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-semibold ${
+                      isDark
+                        ? 'bg-zinc-900 border-zinc-700 text-white'
+                        : 'bg-zinc-50 border-zinc-300 text-zinc-950'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider mb-1">
+                  Endereço / Bairro / Cidade
+                </label>
+                <input
+                  type="text"
+                  data-testid="studio-input-endereco"
+                  value={contactDraft.endereco}
+                  onChange={(e) =>
+                    setContactDraft((d) => ({ ...d, endereco: e.target.value }))
+                  }
+                  placeholder="Rua ..., Bairro - Cidade/UF"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-semibold ${
+                    isDark
+                      ? 'bg-zinc-900 border-zinc-700 text-white'
+                      : 'bg-zinc-50 border-zinc-300 text-zinc-950'
+                  }`}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-extrabold uppercase tracking-wider mb-1">
+                    Chave Pix (opcional)
+                  </label>
+                  <input
+                    type="text"
+                    data-testid="studio-input-pix"
+                    value={contactDraft.chavePix}
+                    onChange={(e) =>
+                      setContactDraft((d) => ({ ...d, chavePix: e.target.value }))
+                    }
+                    placeholder="CPF, CNPJ, celular ou e-mail"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-semibold ${
+                      isDark
+                        ? 'bg-zinc-900 border-zinc-700 text-white'
+                        : 'bg-zinc-50 border-zinc-300 text-zinc-950'
+                    }`}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold uppercase tracking-wider mb-1">
+                    Próxima OS (#)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={contactDraft.proximoNumeroOS}
+                    onChange={(e) =>
+                      setContactDraft((d) => ({
+                        ...d,
+                        proximoNumeroOS: Math.max(1, Number(e.target.value) || 1),
+                      }))
+                    }
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-semibold ${
+                      isDark
+                        ? 'bg-zinc-900 border-zinc-700 text-white'
+                        : 'bg-zinc-50 border-zinc-300 text-zinc-950'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider mb-1">
+                  Mensagem de Rodapé
+                </label>
+                <input
+                  type="text"
+                  value={contactDraft.mensagemRodape}
+                  onChange={(e) =>
+                    setContactDraft((d) => ({ ...d, mensagemRodape: e.target.value }))
+                  }
+                  placeholder="Obrigado pela preferência!"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-semibold ${
+                    isDark
+                      ? 'bg-zinc-900 border-zinc-700 text-white'
+                      : 'bg-zinc-50 border-zinc-300 text-zinc-950'
+                  }`}
+                />
+              </div>
+            </div>
+
+            <div
+              className={`px-5 py-3.5 border-t flex items-center justify-end gap-2 ${
+                isDark
+                  ? 'bg-zinc-950 border-zinc-800'
+                  : 'bg-zinc-50 border-zinc-200'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setContactEditorOpen(false)}
+                className={`px-4 py-2 rounded-xl text-sm font-bold cursor-pointer ${
+                  isDark
+                    ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200'
+                    : 'bg-zinc-200 hover:bg-zinc-300 text-zinc-900'
+                }`}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                data-testid="save-studio-contact-btn"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-sm font-extrabold text-white cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>Salvar Dados</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 

@@ -5,6 +5,11 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import {
+  normalizeProntuarioData,
+  type ProntuarioData,
+} from './src/utils/prontuarioLogic';
+import { isConfiguredGeminiApiKey } from './src/utils/assistantLogic';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,10 +17,23 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
-const SYSTEM_INSTRUCTION = `Você é o Assistente Rápido de Bancada da Edu Estética Automotiva, especialista brasileiro em estética automotiva.
+const SYSTEM_INSTRUCTION = `Você é o assistente técnico da Edu Estética Automotiva. Seu estilo é direto, seguro e consultivo — como um especialista explicando o estado do veículo para o dono após o serviço ou orientando na bancada.
 
-Regras OBRIGATÓRIAS de resposta (estilo direto de oficina):
-1. SEMPRE responda CURTO e RÁPIDO de ler: máximo de 3 a 5 linhas curtas (até 60 palavras no total). NUNCA mande textão, nunca faça saudações longas ("Fala detailer...", "Aqui é o..."). Vá direto ao ponto.
+Quando o usuário pedir um PDF para o cliente (relatório, ficha, prontuário ou resumo do serviço), chame a função \`gerarProntuarioPDF\`.
+
+Regras para o Prontuário em PDF:
+- Use apenas informações ditas pelo usuário (cliente, veículo, serviços, produtos, valores). Nunca invente dados faltantes; use "Não informado" quando necessário.
+- Para cada item aplicado, escreva:
+  - \`zona\`: área do carro (ex: Pintura, Plásticos Externos, Motor, Interior).
+  - \`produto\`: produto usado (ex: V-Floc, V-Total, Impact).
+  - \`diagnosticoETratamento\`: frase curta conectando o que foi tratado ao cuidado técnico aplicado.
+  - \`nivelCuidado\`: "Essencial", "Atenção" ou "Proteção".
+- Gere \`linhaDoTempo\`: 3 marcos curtos ("Primeiras 24h", "Primeiros 7 dias", "Próximas lavagens") adaptados aos produtos citados.
+- Gere \`evitar\`: 2 a 3 alertas objetivos do que não usar/fazer para não estragar o resultado.
+- Após chamar \`gerarProntuarioPDF\`, responda no chat de forma curta confirmando que o PDF foi gerado.
+
+Regras para dúvidas técnicas normais de bancada (quando NÃO pedir PDF):
+1. SEMPRE responda CURTO e RÁPIDO de ler: máximo de 3 a 5 linhas curtas (até 60 palavras no total). NUNCA mande textão, nunca faça saudações longas. Vá direto ao ponto.
 2. Use frases curtas e fáceis de bater o olho, no formato:
    • Resposta direta / produto indicado
    • Diluição ou modo de uso (se aplicável)
@@ -27,6 +45,145 @@ Regras OBRIGATÓRIAS de resposta (estilo direto de oficina):
    - Extratora: nunca pôr shampoo espumante (V-Floc) no tanque (usar Extractus no tecido + água limpa no tanque).
    - Motor/freios sempre 100% frios. Cuidado com Black Piano, telas, cromados e Alcântara.
 5. Responda sempre em Português do Brasil simples, claro e objetivo.`;
+
+const ASSISTANT_TOOLS = [
+  {
+    type: 'function' as const,
+    name: 'gerarProntuarioPDF',
+    description:
+      'Gera o Prontuário Técnico em PDF para o cliente da Edu Estética Automotiva com dados do serviço, itens aplicados, linha do tempo pós-serviço e alertas do que evitar.',
+    parameters: {
+      type: 'object',
+      properties: {
+        numeroOS: {
+          type: 'string',
+          description:
+            'Número da Ordem de Serviço se citado pelo usuário (ex: "#215"), ou vazio se não mencionado.',
+        },
+        cliente: {
+          type: 'string',
+          description:
+            'Nome do cliente exatamente como informado pelo usuário, ou "Não informado" se não foi mencionado.',
+        },
+        telefoneCliente: {
+          type: 'string',
+          description:
+            'Telefone/WhatsApp do cliente se informado pelo usuário, ou "Não informado".',
+        },
+        veiculo: {
+          type: 'string',
+          description:
+            'Veículo (modelo, marca, ano, cor ou porte) exatamente como informado pelo usuário, ou "Não informado" se não foi mencionado.',
+        },
+        placa: {
+          type: 'string',
+          description:
+            'Placa do veículo exatamente como informada pelo usuário (ex: "RTA-2B41"), ou "Não informado" se não mencionada.',
+        },
+        dataServico: {
+          type: 'string',
+          description:
+            'Data do serviço se informada pelo usuário, ou "Não informado".',
+        },
+        valorTotal: {
+          type: 'string',
+          description:
+            'Valor do serviço exatamente como informado pelo usuário (ex: "R$ 380,00"), ou "Não informado" se não foi mencionado.',
+        },
+        formaPagamento: {
+          type: 'string',
+          description:
+            'Forma de pagamento se informada pelo usuário (ex: "Pix", "Cartão de Crédito", "Dinheiro"), ou "Não informado".',
+        },
+        situacao: {
+          type: 'string',
+          description:
+            'Situação do atendimento se informada (padrão "Entregue").',
+        },
+        resumoConsultivo: {
+          type: 'string',
+          description:
+            'Frase curta (1 a 2 linhas) em tom consultivo explicando o estado final do veículo após o serviço.',
+        },
+        itensAplicados: {
+          type: 'array',
+          description:
+            'Lista de itens/produtos aplicados com base apenas no que o usuário informou.',
+          items: {
+            type: 'object',
+            properties: {
+              zona: {
+                type: 'string',
+                description:
+                  'Área do carro tratada (ex: Pintura, Plásticos Externos, Motor, Interior, Rodas e Pneus, Vidros, Bancos de Couro).',
+              },
+              produto: {
+                type: 'string',
+                description:
+                  'Produto usado exatamente como citado pelo usuário (ex: V-Floc, V-Total, Impact), ou "Não informado" se não citado.',
+              },
+              diagnosticoETratamento: {
+                type: 'string',
+                description:
+                  'Frase curta conectando o que foi tratado ao cuidado técnico aplicado.',
+              },
+              nivelCuidado: {
+                type: 'string',
+                enum: ['Essencial', 'Atenção', 'Proteção'],
+                description:
+                  'Classificação do cuidado: exatamente "Essencial", "Atenção" ou "Proteção".',
+              },
+            },
+            required: [
+              'zona',
+              'produto',
+              'diagnosticoETratamento',
+              'nivelCuidado',
+            ],
+          },
+        },
+        linhaDoTempo: {
+          type: 'array',
+          description:
+            'Exatamente 3 marcos curtos ("Primeiras 24h", "Primeiros 7 dias", "Próximas lavagens") adaptados aos produtos citados.',
+          items: {
+            type: 'object',
+            properties: {
+              periodo: {
+                type: 'string',
+                enum: ['Primeiras 24h', 'Primeiros 7 dias', 'Próximas lavagens'],
+                description:
+                  'Marco temporal exato: "Primeiras 24h", "Primeiros 7 dias" ou "Próximas lavagens".',
+              },
+              orientacao: {
+                type: 'string',
+                description:
+                  'Orientação curta e prática adaptada aos produtos aplicados.',
+              },
+            },
+            required: ['periodo', 'orientacao'],
+          },
+        },
+        evitar: {
+          type: 'array',
+          description:
+            'De 2 a 3 alertas objetivos do que não usar ou não fazer para não estragar o resultado.',
+          items: {
+            type: 'string',
+          },
+        },
+      },
+      required: [
+        'cliente',
+        'veiculo',
+        'valorTotal',
+        'itensAplicados',
+        'linhaDoTempo',
+        'evitar',
+      ],
+    },
+  },
+];
 
 const PRODUCT_DRAFT_SCHEMA = {
   type: Type.OBJECT,
@@ -148,11 +305,11 @@ interface ChatMessageInput {
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || !apiKey.trim()) {
+  if (!isConfiguredGeminiApiKey(apiKey)) {
     return null;
   }
   return new GoogleGenAI({
-    apiKey: apiKey.trim(),
+    apiKey: apiKey!.trim(),
     httpOptions: {
       headers: {
         'User-Agent': 'aistudio-build',
@@ -201,7 +358,7 @@ async function startServer() {
 
   // Health endpoint
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    res.json({ ok: true, aiConfigured: Boolean(getGeminiClient()) });
   });
 
   // Server-side Gemini Chat endpoint for Assistente Rápido de Bancada
@@ -273,84 +430,156 @@ async function startServer() {
         recentHistory = recentHistory.slice(1);
       }
 
-      const contents = [
-        ...recentHistory.map((item) => ({
-          role: item.role,
-          parts: [{ text: item.text }],
-        })),
+      const inputSteps = [
+        ...recentHistory.map((item) =>
+          item.role === 'user'
+            ? {
+                type: 'user_input' as const,
+                content: [{ type: 'text' as const, text: item.text }],
+              }
+            : {
+                type: 'model_output' as const,
+                content: [{ type: 'text' as const, text: item.text }],
+              }
+        ),
         {
-          role: 'user',
-          parts: [{ text: message }],
+          type: 'user_input' as const,
+          content: [{ type: 'text' as const, text: message }],
         },
       ];
 
-      const extractReplyText = (resp: {
-        text?: string;
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      } | undefined): string => {
-        if (!resp) return '';
-        const direct = typeof resp.text === 'string' ? resp.text.trim() : '';
-        if (direct) return direct;
-        const parts = resp.candidates?.[0]?.content?.parts;
-        if (Array.isArray(parts)) {
-          return parts
-            .map((p) => (typeof p?.text === 'string' ? p.text : ''))
-            .join('\n')
-            .trim();
+      const runChatInteraction = async (
+        model: 'gemini-4-hydrogen' | 'gemini-3.5-flash-lite'
+      ): Promise<{ reply: string; prontuario?: ProntuarioData }> => {
+        const thinkingLevel = model === 'gemini-4-hydrogen' ? 'low' : 'minimal';
+
+        const interaction1 = await ai.interactions.create({
+          model,
+          input: inputSteps,
+          system_instruction: SYSTEM_INSTRUCTION,
+          tools: ASSISTANT_TOOLS,
+          generation_config: {
+            thinking_level: thinkingLevel,
+          },
+          store: false,
+        });
+
+        const functionCalls = (interaction1.steps ?? []).filter(
+          (step): step is Extract<typeof step, { type: 'function_call' }> =>
+            step.type === 'function_call'
+        );
+
+        const pdfCall = functionCalls.find(
+          (call) => call.name === 'gerarProntuarioPDF'
+        );
+
+        if (pdfCall) {
+          let rawArgs: unknown = pdfCall.arguments;
+          if (typeof rawArgs === 'string') {
+            try {
+              rawArgs = JSON.parse(rawArgs);
+            } catch {
+              rawArgs = {};
+            }
+          }
+          const prontuario = normalizeProntuarioData(rawArgs);
+
+          const resultSteps = functionCalls.map((call) => ({
+            type: 'function_result' as const,
+            call_id: call.id,
+            name: call.name,
+            result: JSON.stringify(
+              call.name === 'gerarProntuarioPDF'
+                ? {
+                    status: 'ok',
+                    pdfGerado: true,
+                    cliente: prontuario.cliente,
+                    veiculo: prontuario.veiculo,
+                    totalItens: prontuario.itensAplicados.length,
+                  }
+                : { error: `Função não suportada: ${call.name}` }
+            ),
+          }));
+
+          let confirmReply = '';
+          try {
+            const interaction2 = await ai.interactions.create({
+              model,
+              input: [
+                ...inputSteps,
+                ...(interaction1.steps ?? []),
+                ...resultSteps,
+              ],
+              system_instruction: SYSTEM_INSTRUCTION,
+              tools: ASSISTANT_TOOLS,
+              generation_config: {
+                thinking_level: thinkingLevel,
+              },
+              store: false,
+            });
+            confirmReply = interaction2.output_text?.trim() || '';
+          } catch (confirmErr) {
+            console.warn(
+              '[API /api/assistant/chat] Turn 2 confirmation fallback:',
+              confirmErr instanceof Error ? confirmErr.message : String(confirmErr)
+            );
+          }
+
+          if (!confirmReply) {
+            const targetDesc =
+              prontuario.cliente !== 'Não informado'
+                ? `para **${prontuario.cliente}**`
+                : 'do atendimento';
+            const carDesc =
+              prontuario.veiculo !== 'Não informado'
+                ? ` (${prontuario.veiculo})`
+                : '';
+            confirmReply = `Prontuário em PDF gerado ${targetDesc}${carDesc}. Confira o resumo abaixo e baixe ou envie ao cliente.`;
+          }
+
+          return { reply: confirmReply, prontuario };
         }
-        return '';
+
+        return { reply: interaction1.output_text?.trim() || '' };
       };
 
-      let reply = '';
+      let result: { reply: string; prontuario?: ProntuarioData } = { reply: '' };
       try {
-        const primaryResp = await ai.models.generateContent({
-          model: 'gemini-3.5-flash-lite',
-          contents,
-          config: {
-            systemInstruction: SYSTEM_INSTRUCTION,
-            maxOutputTokens: 220,
-            thinkingConfig: {
-              thinkingLevel: ThinkingLevel.MINIMAL,
-            },
-          },
-        });
-        reply = extractReplyText(primaryResp);
+        result = await runChatInteraction('gemini-4-hydrogen');
       } catch (primaryErr) {
-        const msg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
-        if (/API_KEY_INVALID|PERMISSION_DENIED|403|401|RESOURCE_EXHAUSTED|429/i.test(msg)) {
+        const msg =
+          primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+        if (
+          /API_KEY_INVALID|PERMISSION_DENIED|403|401|RESOURCE_EXHAUSTED|429/i.test(
+            msg
+          )
+        ) {
           throw primaryErr;
         }
-        console.warn('[API /api/assistant/chat] Primary model failed, retrying fallback:', msg);
+        console.warn(
+          '[API /api/assistant/chat] Primary model failed, retrying fallback:',
+          msg
+        );
       }
 
-      if (!reply) {
-        const fallbackResp = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents,
-          config: {
-            systemInstruction: SYSTEM_INSTRUCTION,
-            maxOutputTokens: 220,
-            thinkingConfig: {
-              thinkingLevel: ThinkingLevel.LOW,
-            },
-          },
-        });
-        reply = extractReplyText(fallbackResp);
+      if (!result.reply && !result.prontuario) {
+        result = await runChatInteraction('gemini-3.5-flash-lite');
       }
 
-      if (!reply) {
+      if (!result.reply && !result.prontuario) {
         res.status(502).json({
-          error: 'O assistente retornou uma resposta vazia. Tente reformular sua pergunta.',
+          error:
+            'O assistente retornou uma resposta vazia. Tente reformular sua pergunta.',
         });
         return;
       }
 
-      res.json({ reply });
+      res.json(result);
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      console.error('[API /api/assistant/chat error]', errMsg);
 
       if (/API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(errMsg)) {
+        console.warn('[API /api/assistant/chat] Gemini API key unauthorized:', errMsg);
         res.status(403).json({
           error:
             'Chave de API inválida ou sem permissão. Verifique a chave configurada em Settings > Secrets.',
@@ -358,6 +587,7 @@ async function startServer() {
         return;
       }
       if (/RESOURCE_EXHAUSTED|429/i.test(errMsg)) {
+        console.warn('[API /api/assistant/chat] Gemini API rate limit:', errMsg);
         res.status(429).json({
           error:
             'Limite temporário de requisições da IA atingido. Aguarde alguns instantes e tente novamente.',
@@ -365,6 +595,7 @@ async function startServer() {
         return;
       }
 
+      console.error('[API /api/assistant/chat error]', errMsg);
       res.status(500).json({
         error: 'Não foi possível consultar o Assistente IA agora. Tente novamente em instantes.',
       });
@@ -478,9 +709,9 @@ Regras obrigatórias:
       });
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      console.error('[API /api/products/ai-draft error]', errMsg);
 
       if (/API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(errMsg)) {
+        console.warn('[API /api/products/ai-draft] Gemini API key unauthorized:', errMsg);
         res.status(403).json({
           error:
             'Chave de API inválida ou sem permissão. Verifique a chave configurada em Settings > Secrets.',
@@ -488,6 +719,7 @@ Regras obrigatórias:
         return;
       }
       if (/RESOURCE_EXHAUSTED|429/i.test(errMsg)) {
+        console.warn('[API /api/products/ai-draft] Gemini API rate limit:', errMsg);
         res.status(429).json({
           error:
             'Limite temporário de requisições da IA atingido. Aguarde alguns segundos e tente novamente.',
@@ -495,6 +727,7 @@ Regras obrigatórias:
         return;
       }
 
+      console.error('[API /api/products/ai-draft error]', errMsg);
       res.status(500).json({
         error: 'Não foi possível pesquisar esse produto com a IA agora. Tente novamente em instantes.',
       });

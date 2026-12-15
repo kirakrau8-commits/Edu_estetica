@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   answerFromLocalKnowledgeBase,
   isBackendUnavailableResponse,
+  isConfiguredGeminiApiKey,
   isStaticGithubPagesHost,
   normalizeChatHistoryForApi,
   parseBoldTextParts,
@@ -54,6 +55,16 @@ test('isBackendUnavailableResponse catches Chrome PWA HTML 200 redirects, 502/50
   assert.equal(isBackendUnavailableResponse(403, 'application/json', true), false);
   assert.equal(isBackendUnavailableResponse(500, 'application/json', true), false);
   assert.equal(isBackendUnavailableResponse(200, 'application/json', false), false);
+});
+
+test('isConfiguredGeminiApiKey rejects empty strings and container sentinel placeholders', () => {
+  assert.equal(isConfiguredGeminiApiKey(undefined), false);
+  assert.equal(isConfiguredGeminiApiKey(''), false);
+  assert.equal(isConfiguredGeminiApiKey('   '), false);
+  assert.equal(isConfiguredGeminiApiKey('__AI_STUDIO_UNSET_SECRET_PLACEHOLDER__'), false);
+  assert.equal(isConfiguredGeminiApiKey('MY_GEMINI_API_KEY'), false);
+  assert.equal(isConfiguredGeminiApiKey('YOUR_API_KEY'), false);
+  assert.equal(isConfiguredGeminiApiKey('AIzaSyFakeExampleKeyForUnitTest123456'), true);
 });
 
 test('resolveApiUrl builds clean absolute origin URLs for standalone PWAs', () => {
