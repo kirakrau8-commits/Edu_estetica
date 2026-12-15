@@ -40,6 +40,7 @@ import {
 } from '../../utils/prontuarioLogic';
 import { downloadProntuarioPdf } from '../../utils/prontuarioPdfGenerator';
 import { ProntuarioPdfCard } from './ProntuarioPdfCard';
+import { AssistantBusinessTools } from './AssistantBusinessTools';
 import {
   consumeNextOsNumber,
   loadStudioProfile,
@@ -615,6 +616,8 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
           </button>
         ))}
       </div>
+
+      <AssistantBusinessTools isDark={isDark} />
 
       {/* Messages Feed with Site Cover Photo Background + Adaptive Light/Dark Wash */}
       <div
