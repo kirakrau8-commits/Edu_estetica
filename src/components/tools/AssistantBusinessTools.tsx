@@ -12,6 +12,7 @@ import {
   Plus,
   Trash2,
   TrendingUp,
+  X,
   XCircle,
 } from 'lucide-react';
 
@@ -69,7 +70,7 @@ const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, 
 
 const inputClass = 'w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-950 dark:text-zinc-100 outline-none focus:border-blue-500';
 
-export const AssistantBusinessTools: React.FC<{ isDark: boolean }> = ({ isDark }) => {
+export const AssistantBusinessTools: React.FC<{ isDark: boolean; onClose?: () => void }> = ({ isDark, onClose }) => {
   const [tab, setTab] = useState<BusinessTab>('whatsapp');
   const [size, setSize] = useState<VehicleSize>('hatch');
   const [client, setClient] = useState('');
@@ -118,7 +119,8 @@ export const AssistantBusinessTools: React.FC<{ isDark: boolean }> = ({ isDark }
     <section className={`mx-4 sm:mx-6 my-2 rounded-xl border-2 ${isDark ? 'border-blue-500/40 bg-zinc-950/90' : 'border-blue-200 bg-white/95'} shadow-sm`} data-testid="assistant-business-tools">
       <div className="px-3 pt-3 flex items-center gap-2">
         <Calculator className="w-4 h-4 text-blue-600 shrink-0" />
-        <div className="min-w-0"><h3 className={`text-sm font-extrabold ${isDark ? 'text-white' : 'text-zinc-950'}`}>Gestão rápida da estética</h3><p className="text-[11px] text-zinc-500">Orçamentos, respostas e controle do serviço</p></div>
+        <div className="min-w-0 flex-1"><h3 className={`text-sm font-extrabold ${isDark ? 'text-white' : 'text-zinc-950'}`}>Gestão rápida da estética</h3><p className="text-[11px] text-zinc-500">Orçamentos, respostas e controle do serviço</p></div>
+        {onClose && <button type="button" onClick={onClose} aria-label="Fechar gestão rápida" className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800 cursor-pointer"><X className="w-4 h-4" /></button>}
       </div>
       <div className="px-3 pt-2 flex gap-1.5 overflow-x-auto no-scrollbar">
         {tabs.map((item) => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold border cursor-pointer ${tab === item.id ? 'bg-blue-700 text-white border-blue-700' : isDark ? 'bg-zinc-900 text-zinc-300 border-zinc-700' : 'bg-zinc-50 text-zinc-700 border-zinc-300'}`}>{item.icon}{item.label}</button>)}

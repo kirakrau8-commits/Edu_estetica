@@ -16,6 +16,7 @@ import {
   Moon,
   Building2,
   Save,
+  Calculator,
 } from 'lucide-react';
 import {
   buildLocalProductDraft,
@@ -138,6 +139,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
   onOpenInventory,
 }) => {
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
+  const [businessToolsOpen, setBusinessToolsOpen] = useState<boolean>(false);
   const [chatTheme, setChatTheme] = useState<ChatThemeMode>(getInitialChatTheme);
   const [studioProfile, setStudioProfile] =
     useState<StudioContactProfile>(loadStudioProfile);
@@ -544,6 +546,25 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
 
           <button
             type="button"
+            onClick={() => setBusinessToolsOpen((current) => !current)}
+            title="Abrir gestão rápida"
+            aria-label="Abrir gestão rápida do assistente"
+            aria-expanded={businessToolsOpen}
+            data-testid="assistant-business-tools-btn"
+            className={`inline-flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer border ${
+              businessToolsOpen
+                ? 'bg-blue-700 text-white border-blue-700'
+                : isDark
+                ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border-zinc-700'
+                : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border-zinc-300'
+            }`}
+          >
+            <Calculator className="w-4 h-4" />
+            <span className="hidden sm:inline">Gestão rápida</span>
+          </button>
+
+          <button
+            type="button"
             onClick={openContactEditor}
             title="Configurar dados da estética para sair no PDF"
             aria-label="Configurar dados de contato para o PDF"
@@ -617,7 +638,21 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
         ))}
       </div>
 
-      <AssistantBusinessTools isDark={isDark} />
+      {businessToolsOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-black/60 px-2 py-4 sm:px-6 sm:py-8"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Gestão rápida da estética"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setBusinessToolsOpen(false);
+          }}
+        >
+          <div className="w-full max-w-3xl">
+            <AssistantBusinessTools isDark={isDark} onClose={() => setBusinessToolsOpen(false)} />
+          </div>
+        </div>
+      )}
 
       {/* Messages Feed with Site Cover Photo Background + Adaptive Light/Dark Wash */}
       <div
