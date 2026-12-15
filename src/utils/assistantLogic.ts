@@ -94,9 +94,15 @@ export function resolveApiUrl(
   origin?: string
 ): string {
   const cleanPath = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
+  const configuredApiOrigin =
+    (import.meta as ImportMeta & {
+      env?: Record<string, string | undefined>;
+    }).env?.VITE_API_BASE_URL?.trim() ?? '';
   const resolvedOrigin =
     origin !== undefined
       ? origin
+      : configuredApiOrigin
+      ? configuredApiOrigin
       : typeof window !== 'undefined' &&
         window.location?.origin &&
         window.location.origin !== 'null'
@@ -152,9 +158,8 @@ function isRetryableStatus(status: number): boolean {
 }
 
 /**
- * GitHub Pages serves only the Vite static bundle; it cannot execute the
- * Express server that owns /api/*, so skip the doomed request and let the
- * chat use its local technical knowledge base immediately.
+ * GitHub Pages has no local Express API. This remains a safe fallback for
+ * builds without VITE_API_BASE_URL; production builds point to Render.
  */
 export function isStaticGithubPagesHost(hostname?: string): boolean {
   const host =
@@ -162,6 +167,14 @@ export function isStaticGithubPagesHost(hostname?: string): boolean {
     (typeof window !== 'undefined' ? window.location?.hostname : undefined) ??
     '';
   return host.toLowerCase().endsWith('.github.io');
+}
+
+function hasConfiguredApiOrigin(): boolean {
+  return Boolean(
+    (import.meta as ImportMeta & {
+      env?: Record<string, string | undefined>;
+    }).env?.VITE_API_BASE_URL?.trim()
+  );
 }
 
 function delayMs(ms: number, signal?: AbortSignal): Promise<void> {
@@ -200,7 +213,7 @@ export async function postJsonWithPwaRetry<T extends { error?: string }>(
 ): Promise<JsonPostResult<T>> {
   if (
     (typeof navigator !== 'undefined' && navigator.onLine === false) ||
-    isStaticGithubPagesHost()
+    (isStaticGithubPagesHost() && !hasConfiguredApiOrigin())
   ) {
     return {
       ok: false,

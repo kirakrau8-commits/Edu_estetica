@@ -68,6 +68,13 @@ test('resolveApiUrl builds clean absolute origin URLs for standalone PWAs', () =
   assert.equal(resolveApiUrl('/api/assistant/chat', ''), '/api/assistant/chat');
 });
 
+test('resolveApiUrl accepts the external backend origin used by the static build', () => {
+  assert.equal(
+    resolveApiUrl('/api/assistant/chat', 'https://edu-estetica.onrender.com'),
+    'https://edu-estetica.onrender.com/api/assistant/chat'
+  );
+});
+
 test('isStaticGithubPagesHost detects the static host that has no Express API', () => {
   assert.equal(isStaticGithubPagesHost('kirakrau8-commits.github.io'), true);
   assert.equal(isStaticGithubPagesHost('www.github.io'), true);

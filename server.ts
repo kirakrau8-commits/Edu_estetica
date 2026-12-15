@@ -166,6 +166,31 @@ async function startServer() {
   const httpServer = http.createServer(app);
   app.use(express.json({ limit: '1mb' }));
 
+  // The frontend is hosted on GitHub Pages while this Express API runs on
+  // Render. Keep the allowlist narrow and answer preflight before API routes.
+  const allowedOrigins = new Set(
+    (process.env.CORS_ORIGINS ||
+      'https://kirakrau8-commits.github.io,http://localhost:3000,http://localhost:5173')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+  );
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Vary', 'Origin');
+    }
+    if (req.method === 'OPTIONS') {
+      res.sendStatus(origin && allowedOrigins.has(origin) ? 204 : 403);
+      return;
+    }
+    next();
+  });
+
   // Never allow browsers, Chrome PWAs, or Service Workers to cache API responses
   app.use('/api', (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
