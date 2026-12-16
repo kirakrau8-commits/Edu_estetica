@@ -27,6 +27,7 @@ import {
 } from '../../utils/customProductsLogic';
 import {
   answerFromLocalKnowledgeBase,
+  hasLocalKnowledgeBaseAnswer,
   normalizeChatHistoryForApi,
   parseBoldTextParts,
   postJsonWithPwaRetry,
@@ -301,6 +302,21 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
     }
 
     const isPdfRequest = detectProntuarioPdfIntent(trimmed);
+    if (!isPdfRequest && hasLocalKnowledgeBaseAnswer(trimmed, customProducts)) {
+      const localReply = answerFromLocalKnowledgeBase(trimmed, customProducts);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `local-fast-${Date.now()}`,
+          role: 'assistant',
+          text: localReply,
+          isLocalFallback: true,
+        },
+      ]);
+      setLoading(false);
+      setLoadingLabel('Respondendo...');
+      return;
+    }
     setLoadingLabel(
       isPdfRequest ? 'Gerando Prontuário em PDF...' : 'Respondendo...'
     );

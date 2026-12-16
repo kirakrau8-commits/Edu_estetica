@@ -428,6 +428,10 @@ export function answerFromLocalKnowledgeBase(
   const q = normalizeSearchText(rawQuestion);
   const tokens = extractMeaningfulTokens(q);
 
+  if (/^(oi|ola|olá|bom dia|boa tarde|boa noite|tudo bem|teste)\b/i.test(q.trim())) {
+    return 'Olá! Estou pronto para ajudar com produtos, diluições, segurança, orçamento ou dúvidas do seu atendimento.';
+  }
+
   // 1. Chemical Mixing / Compatibility Safety Rules
   if (
     /\b(mistur|junt|mesmo borrifador|mesmo frasco|reacao|acido.*alcalin|alcalin.*acido)\b/.test(
@@ -672,5 +676,15 @@ export function answerFromLocalKnowledgeBase(
     '• "Qual diluição do V-Mol?"\n' +
     '• "Como limpar motor ou couro?"\n' +
     '• "Como tirar chuva ácida do retrovisor?"'
+  );
+}
+
+/** True when the local technical catalog has a real answer instead of its generic prompt. */
+export function hasLocalKnowledgeBaseAnswer(
+  rawQuestion: string,
+  customProducts: CustomDetailingProduct[] = []
+): boolean {
+  return !answerFromLocalKnowledgeBase(rawQuestion, customProducts).startsWith(
+    '🧰 Pergunte direto pelo **produto** ou **peça do carro**:'
   );
 }
