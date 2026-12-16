@@ -87,6 +87,16 @@ interface WorkbenchAiChatProps {
 
 const PER_ATTEMPT_TIMEOUT_MS = 12000;
 
+function buildSafeLocalReply(
+  prompt: string,
+  customProducts: CustomDetailingProduct[]
+): string {
+  if (hasLocalKnowledgeBaseAnswer(prompt, customProducts)) {
+    return answerFromLocalKnowledgeBase(prompt, customProducts);
+  }
+  return 'Não consegui confirmar essa orientação técnica agora. Vou evitar inventar uma resposta. Tente novamente em alguns segundos ou descreva a peça, o produto e o tipo de mancha/dano.';
+}
+
 function getInitialChatTheme(): ChatThemeMode {
   try {
     const saved = localStorage.getItem(CHAT_THEME_STORAGE_KEY);
@@ -424,8 +434,8 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
           },
         ]);
       } else {
-        // Seamless local technical assistant fallback: guarantees the assistant NEVER stops working when installed via Chrome PWA
-        const localReply = answerFromLocalKnowledgeBase(trimmed, customProducts);
+        // Offline fallback is conservative: never map an unknown question to an unrelated topic.
+        const localReply = buildSafeLocalReply(trimmed, customProducts);
         setMessages((prev) => [
           ...prev,
           {
@@ -439,7 +449,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
       }
     } catch (error) {
       if (mountedRef.current && !controller.signal.aborted) {
-        const localReply = answerFromLocalKnowledgeBase(trimmed, customProducts);
+        const localReply = buildSafeLocalReply(trimmed, customProducts);
         setMessages((prev) => [
           ...prev,
           {

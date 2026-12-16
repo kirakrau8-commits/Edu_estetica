@@ -684,7 +684,14 @@ export function hasLocalKnowledgeBaseAnswer(
   rawQuestion: string,
   customProducts: CustomDetailingProduct[] = []
 ): boolean {
-  return !answerFromLocalKnowledgeBase(rawQuestion, customProducts).startsWith(
-    '🧰 Pergunte direto pelo **produto** ou **peça do carro**:'
-  );
+  const q = normalizeSearchText(rawQuestion);
+  const knownProduct =
+    /\b(v[- ]?floc|v[- ]?mol|v[- ]?cut|v[- ]?20|sintra(?: pro| fast)?|prizm|impact|extractus|higicouro|hidracouro|izer|removex|alumax|pluri|delet|moto[- ]?v|verniz de motor)\b/.test(q);
+  const knownSafetyTopic =
+    /mistur|mesmo borrifador|extrator|tanque|retrovisor|chuva acida|forro de teto|banco de couro|cofre do motor|limpeza de motor/.test(q);
+
+  // Only use the instant fallback for topics with an explicit, high-confidence
+  // match. Unknown combinations (e.g. glue on a dashboard) must go to Gemini
+  // instead of receiving an unrelated catalog result.
+  return (knownProduct || knownSafetyTopic) && Boolean(answerFromLocalKnowledgeBase(rawQuestion, customProducts));
 }
