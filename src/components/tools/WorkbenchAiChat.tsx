@@ -343,8 +343,8 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
         },
         {
           signal: controller.signal,
-            perAttemptTimeoutMs: isPdfRequest ? 22000 : 18000,
-          maxRetries: 1,
+            perAttemptTimeoutMs: isPdfRequest ? 22000 : 7000,
+          maxRetries: isPdfRequest ? 1 : 0,
         }
       );
 

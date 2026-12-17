@@ -432,6 +432,14 @@ export function answerFromLocalKnowledgeBase(
     return 'Olá! Estou pronto para ajudar com produtos, diluições, segurança, orçamento ou dúvidas do seu atendimento.';
   }
 
+  if (/(super\s*bonder|cianoacrilato|cola instantanea|cola super)/.test(q) && /(painel|plastico|plástico|acabamento|console)/.test(q)) {
+    return (
+      '⚠️ **Super Bonder no painel/plástico:** não puxe a cola seca e não use acetona, thinner ou removedor forte.\n' +
+      '• **Faça:** teste primeiro um removedor de cianoacrilato próprio em área escondida e use espátula plástica, sem raspar com metal.\n' +
+      '• **Cuidado:** se o painel for texturizado, soft-touch ou emborrachado, pare e procure um detailer; solvente pode remover a pintura/acabamento.'
+    );
+  }
+
   // 1. Chemical Mixing / Compatibility Safety Rules
   if (
     /\b(mistur|junt|mesmo borrifador|mesmo frasco|reacao|acido.*alcalin|alcalin.*acido)\b/.test(
@@ -688,7 +696,7 @@ export function hasLocalKnowledgeBaseAnswer(
   const knownProduct =
     /\b(v[- ]?floc|v[- ]?mol|v[- ]?cut|v[- ]?20|sintra(?: pro| fast)?|prizm|impact|extractus|higicouro|hidracouro|izer|removex|alumax|pluri|delet|moto[- ]?v|verniz de motor)\b/.test(q);
   const knownSafetyTopic =
-    /mistur|mesmo borrifador|extrator|tanque|retrovisor|chuva acida|forro de teto|banco de couro|cofre do motor|limpeza de motor/.test(q);
+    /mistur|mesmo borrifador|extrator|tanque|retrovisor|chuva acida|forro de teto|banco de couro|cofre do motor|limpeza de motor|super\s*bonder|cianoacrilato|cola instantanea/.test(q);
 
   // Only use the instant fallback for topics with an explicit, high-confidence
   // match. Unknown combinations (e.g. glue on a dashboard) must go to Gemini
