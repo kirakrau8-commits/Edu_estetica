@@ -167,6 +167,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
   const [input, setInput] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [loadingLabel, setLoadingLabel] = useState<string>('Respondendo...');
+  const sendingRef = useRef<boolean>(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef<boolean>(true);
@@ -229,7 +230,8 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
 
   const sendMessage = async (rawText: string) => {
     const trimmed = rawText.trim();
-    if (!trimmed || loading) return;
+    if (!trimmed || loading || sendingRef.current) return;
+    sendingRef.current = true;
 
     const userMsg: ChatMsg = {
       id: `u-${Date.now()}`,
@@ -303,6 +305,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
           ]);
         }
       } finally {
+        sendingRef.current = false;
         if (mountedRef.current) {
           setLoading(false);
           setLoadingLabel('Respondendo...');
@@ -325,6 +328,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
       ]);
       setLoading(false);
       setLoadingLabel('Respondendo...');
+      sendingRef.current = false;
       return;
     }
     setLoadingLabel(
@@ -463,6 +467,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
         console.warn('[Assistente IA] Fallback local após erro inesperado:', error);
       }
     } finally {
+      sendingRef.current = false;
       if (mountedRef.current) {
         setLoading(false);
         setLoadingLabel('Respondendo...');
