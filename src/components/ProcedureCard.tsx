@@ -63,7 +63,7 @@ export const ProcedureCard: React.FC<ProcedureCardProps> = ({
   return (
     <article
       aria-label={`Procedimento ${formattedNumber}: ${procedure.title}`}
-      className="rounded-2xl bg-[#18181b]/95 border border-[#27272a] p-5 sm:p-6 flex flex-col justify-between transition-colors hover:border-zinc-700"
+      className="surface-card interactive-lift rounded-2xl p-5 sm:p-6 flex flex-col justify-between"
     >
       <div>
         {/* Card Header: Unboxed Metadata Kicker + Title + Star Button */}
@@ -80,7 +80,7 @@ export const ProcedureCard: React.FC<ProcedureCardProps> = ({
                 {procedure.symptomKeywords.slice(0, 3).join(', ')}
               </span>
             </div>
-            <h3 className="text-xl font-extrabold text-zinc-100 tracking-tight">
+            <h3 className="text-xl font-extrabold text-zinc-100 tracking-tight leading-tight">
               {formattedNumber}. {procedure.title}
             </h3>
             <p className="text-sm text-zinc-400 mt-1 leading-relaxed">
@@ -145,7 +145,7 @@ export const ProcedureCard: React.FC<ProcedureCardProps> = ({
         </div>
 
         {/* Active Mode Subtitle */}
-        <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-[#27272a]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-[#27272a]">
           <span className="text-xs font-semibold text-zinc-300">
             Foco do Protocolo: <strong className="text-zinc-100">{activeMode.subtitle}</strong>
           </span>
@@ -163,7 +163,7 @@ export const ProcedureCard: React.FC<ProcedureCardProps> = ({
             {activeMode.products.map((product) => (
               <div
                 key={product.id}
-                className="flex items-start gap-3.5 p-3.5 rounded-xl bg-[#09090b]/90 border border-[#27272a] hover:border-zinc-700/80 transition-colors"
+                  className="interactive-lift flex items-start gap-3.5 p-3.5 rounded-xl bg-[#09090b]/90 border border-[#27272a]"
               >
                 <VonixxBottleMockup product={product} size="md" />
                 <div className="min-w-0 flex-1">
@@ -174,6 +174,11 @@ export const ProcedureCard: React.FC<ProcedureCardProps> = ({
                   {/* At-a-glance "O que faz" quick headline */}
                   <div className="text-xs font-bold text-blue-300 mt-1 leading-snug">
                     O que faz: <span className="text-zinc-100 font-semibold">{product.quickAction}</span>
+                  </div>
+
+                  <div className="mt-1.5 text-xs leading-snug text-zinc-300">
+                    <span className="font-bold text-emerald-300">Onde usar:</span>{' '}
+                    {product.whereToUse}
                   </div>
 
                   {/* Mandatory Colored pH Indicator + Dilution */}

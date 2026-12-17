@@ -1,4 +1,6 @@
 import React from 'react';
+import { Sparkles } from 'lucide-react';
+import { AutomotiveBrandMark } from './AutomotiveBrandMark';
 
 export type ActiveToolTab =
   | 'car-map'
@@ -53,8 +55,8 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header
-      className={`sticky top-0 z-40 flex items-center justify-between gap-8 px-4 sm:px-8 py-3.5 backdrop-blur-md border-b border-[#27272a] ${
-        workshopMode ? 'bg-black/95' : 'bg-[#09090b]/90'
+      className={`sticky top-0 z-40 flex items-center justify-between gap-3 sm:gap-8 px-3 sm:px-8 py-3.5 backdrop-blur-xl border-b border-white/10 shadow-lg shadow-black/10 ${
+        workshopMode ? 'bg-black/95' : 'bg-[#09090b]/88'
       }`}
     >
       {/* Zone 1: Single text element wordmark */}
@@ -65,9 +67,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           onSelectTool(null);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        className="text-lg font-extrabold tracking-tight text-zinc-100 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
+        className="inline-flex items-center gap-2 text-lg font-extrabold tracking-tight text-zinc-100 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
       >
-        TOP Detail
+        <AutomotiveBrandMark size="sm" />
+        <span className="hidden sm:inline">TOP Detail</span>
+        <span className="sm:hidden text-sm">Edu Estética</span>
       </a>
 
       {/* Zone 2: 5 clean single-line text navigation links */}
@@ -137,8 +141,9 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={() => onSelectTool(activeTool === 'calculator' ? null : 'calculator')}
-          className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-white bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 rounded-xl shadow-lg shadow-blue-950/30 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
         >
+          <Sparkles className="w-3.5 h-3.5" />
           Calcular Diluição
         </button>
       </div>
