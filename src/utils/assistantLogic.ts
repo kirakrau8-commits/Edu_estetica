@@ -394,6 +394,16 @@ function extractMeaningfulTokens(normalized: string): string[] {
     .filter((token) => token.length >= 3 && !STOPWORDS.has(token));
 }
 
+/** Interprets common Brazilian chat shortcuts without changing the original message. */
+export function expandBrazilianChatShortcuts(input: string): string {
+  const replacements: Record<string, string> = {
+    pq: 'porque', porq: 'porque', vc: 'você', vcs: 'vocês', tb: 'também', tbm: 'também',
+    n: 'não', nao: 'não', q: 'que', ql: 'qual', pra: 'para', pro: 'para o', num: 'em um', numa: 'em uma',
+    ta: 'está', blz: 'beleza', obg: 'obrigado', vlw: 'valeu',
+  };
+  return input.replace(/(^|\s)(pq|porq|vc|vcs|tb|tbm|n|nao|não|q|ql|pra|pro|num|numa|ta|tá|blz|obg|vlw)(?=\s|$)/gi, (full, prefix: string, word: string) => `${prefix}${replacements[word.toLowerCase()] || word}`);
+}
+
 export interface TextSegment {
   text: string;
   bold: boolean;
@@ -425,7 +435,7 @@ export function answerFromLocalKnowledgeBase(
   rawQuestion: string,
   customProducts: CustomDetailingProduct[] = []
 ): string {
-  const q = normalizeSearchText(rawQuestion);
+  const q = normalizeSearchText(expandBrazilianChatShortcuts(rawQuestion));
   const tokens = extractMeaningfulTokens(q);
 
   if (/^(oi|ola|olá|bom dia|boa tarde|boa noite|tudo bem|teste)\b/i.test(q.trim())) {
@@ -692,7 +702,7 @@ export function hasLocalKnowledgeBaseAnswer(
   rawQuestion: string,
   customProducts: CustomDetailingProduct[] = []
 ): boolean {
-  const q = normalizeSearchText(rawQuestion);
+  const q = normalizeSearchText(expandBrazilianChatShortcuts(rawQuestion));
   const knownProduct =
     /\b(v[- ]?floc|v[- ]?mol|v[- ]?cut|v[- ]?20|sintra(?: pro| fast)?|prizm|impact|extractus|higicouro|hidracouro|izer|removex|alumax|pluri|delet|moto[- ]?v|verniz de motor)\b/.test(q);
   const knownSafetyTopic =
