@@ -70,6 +70,7 @@ const STORAGE_KEYS = {
   SOIL_LEVELS: 'top_detail_vonixx_soil_levels_v1',
   WORKSHOP_MODE: 'top_detail_workshop_mode_v1',
   INVENTORY_STOCK: 'top_detail_inventory_stock_v1',
+  INVENTORY_PURCHASES: 'top_detail_inventory_purchases_v1',
   BRAND_TIERS: 'top_detail_brand_tiers_v1',
   CUSTOM_PRODUCTS: 'edu_estetica_custom_products_v1',
 };
@@ -207,6 +208,7 @@ const TOOL_VIEW_IDS: ReadonlySet<string> = new Set<Exclude<ActiveToolTab, null>>
   'glossary',
   'quiz',
   'real-gallery',
+  'headlight-polish',
 ]);
 
 const getStrengthBadgeMeta = (level: StrengthLevel) => {
@@ -240,6 +242,9 @@ export default function App() {
 
   const [stockMap, setStockMap] = useState<Record<string, StockStatus>>(() =>
     getInitialStockMap()
+  );
+  const [purchaseMap, setPurchaseMap] = useState<Record<string, boolean>>(() =>
+    getInitialRecord(STORAGE_KEYS.INVENTORY_PURCHASES) as unknown as Record<string, boolean>
   );
 
   // Live chemical timer state (shared across views)
@@ -312,6 +317,14 @@ export default function App() {
       // ignore
     }
   }, [stockMap]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.INVENTORY_PURCHASES, JSON.stringify(purchaseMap));
+    } catch {
+      // ignore
+    }
+  }, [purchaseMap]);
 
   useEffect(() => {
     try {
@@ -527,6 +540,13 @@ export default function App() {
     setStockMap((prev) => ({
       ...prev,
       [productId]: status,
+    }));
+  };
+
+  const handleTogglePurchase = (productId: string) => {
+    setPurchaseMap((prev) => ({
+      ...prev,
+      [productId]: !(prev[productId] ?? false),
     }));
   };
 
@@ -1070,6 +1090,8 @@ export default function App() {
                 onToggleWorkshopMode={() => setWorkshopMode((prev) => !prev)}
                 stockMap={stockMap}
                 onChangeStock={handleChangeStock}
+                purchaseMap={purchaseMap}
+                onTogglePurchase={handleTogglePurchase}
                 activeTimerPreset={activeTimerPreset}
                 timerRemaining={timerRemaining}
                 timerRunning={timerRunning}

@@ -75,6 +75,7 @@ import { ProductComparatorTool } from './tools/ProductComparatorTool';
 import { GuidedStepFlowTool } from './tools/GuidedStepFlowTool';
 import { InspectionLightTool } from './tools/InspectionLightTool';
 import { PostServiceAndEmergencyTool } from './tools/PostServiceAndEmergencyTool';
+import { HeadlightPolishTool } from './tools/HeadlightPolishTool';
 import { WorkbenchAiChat } from './tools/WorkbenchAiChat';
 import { ProductActionLinks } from './ProductActionLinks';
 import { WorkspaceViewId } from '../data/navigationTree';
@@ -100,6 +101,8 @@ interface QuickToolsPanelProps {
   onToggleWorkshopMode: () => void;
   stockMap: Record<string, StockStatus>;
   onChangeStock: (productId: string, status: StockStatus) => void;
+  purchaseMap: Record<string, boolean>;
+  onTogglePurchase: (productId: string) => void;
   // Shared live chemical timer props
   activeTimerPreset: ChemicalTimerPreset;
   timerRemaining: number;
@@ -180,6 +183,7 @@ const TOOL_GROUP_MAP: Record<Exclude<ActiveToolTab, null>, ToolGroup> = {
   glossary: 'guias',
   quiz: 'guias',
   'real-gallery': 'guias',
+  'headlight-polish': 'guias',
 };
 
 export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
@@ -196,6 +200,8 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   onToggleWorkshopMode,
   stockMap,
   onChangeStock,
+  purchaseMap,
+  onTogglePurchase,
   activeTimerPreset,
   timerRemaining,
   timerRunning,
@@ -549,6 +555,14 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             icon: <GraduationCap className="w-4 h-4 text-amber-400 shrink-0" />,
             accent: 'amber',
           })}
+          {renderTile({
+            tab: 'headlight-polish',
+            kicker: 'Novo guia · Catálogo',
+            title: 'Polimento de Faróis',
+            subtitle: 'Produtos, etapas e equipamentos',
+            icon: <Lightbulb className="w-4 h-4 text-amber-400 shrink-0" />,
+            accent: 'amber',
+          })}
         </div>
       )}
 
@@ -727,6 +741,8 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
               onClose={() => onSelectTool(null)}
               stockMap={stockMap}
               onChangeStock={onChangeStock}
+              purchaseMap={purchaseMap}
+              onTogglePurchase={onTogglePurchase}
               workshopMode={workshopMode}
               customProducts={customProducts}
               onOpenAddProductModal={onOpenAddProductModal}
@@ -739,6 +755,13 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             <OfficialPhotosGallery
               onClose={() => onSelectTool(null)}
               onJumpToProcedure={onJumpToProcedure}
+              workshopMode={workshopMode}
+            />
+          )}
+
+          {activeTool === 'headlight-polish' && (
+            <HeadlightPolishTool
+              onClose={() => onSelectTool(null)}
               workshopMode={workshopMode}
             />
           )}

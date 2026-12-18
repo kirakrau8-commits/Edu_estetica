@@ -27,6 +27,7 @@ export type ActiveToolTab =
   | 'glossary'
   | 'quiz'
   | 'real-gallery'
+  | 'headlight-polish'
   | null;
 
 interface TopBarProps {

@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
-import { PackageCheck, Copy, Check, Search, X, Sparkles, Plus, Trash2 } from 'lucide-react';
+import { PackageCheck, Copy, Check, Search, X, Sparkles, Plus, Trash2, ShoppingCart, Wrench } from 'lucide-react';
 import { VONIXX_PRODUCTS_CATALOG } from '../../data/vonixxDatabase';
 import { StockStatus } from '../../data/workshopData';
+import { HEADLIGHT_POLISH_PURCHASE_ITEMS } from '../../data/headlightPolishData';
 import { buildShoppingListText } from '../../utils/workshopLogic';
 import { normalizeSearchText } from '../../utils/detailingLogic';
 import {
@@ -15,16 +16,22 @@ interface InventoryShoppingToolProps {
   onClose: () => void;
   stockMap: Record<string, StockStatus>;
   onChangeStock: (productId: string, status: StockStatus) => void;
+  purchaseMap: Record<string, boolean>;
+  onTogglePurchase: (productId: string) => void;
   workshopMode: boolean;
   customProducts?: CustomDetailingProduct[];
   onOpenAddProductModal?: () => void;
   onDeleteCustomProduct?: (id: string) => void;
 }
 
+type InventoryItem = ExtendedVonixxCatalogItem & { kind?: 'product' | 'equipment' };
+
 export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
   onClose,
   stockMap,
   onChangeStock,
+  purchaseMap,
+  onTogglePurchase,
   workshopMode,
   customProducts = [],
   onOpenAddProductModal,
@@ -35,10 +42,15 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
   const [includeHalfInList, setIncludeHalfInList] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
 
-  const allProducts = useMemo<ExtendedVonixxCatalogItem[]>(() => {
+  const allProducts = useMemo<InventoryItem[]>(() => {
     const customItems = customProducts.map(customProductToVonixxItem);
-    return [...customItems, ...VONIXX_PRODUCTS_CATALOG];
+    return [...customItems, ...VONIXX_PRODUCTS_CATALOG, ...HEADLIGHT_POLISH_PURCHASE_ITEMS];
   }, [customProducts]);
+
+  const purchaseCounts = useMemo(() => {
+    const purchased = allProducts.filter((item) => purchaseMap[item.id]).length;
+    return { purchased, pending: allProducts.length - purchased };
+  }, [allProducts, purchaseMap]);
 
   const counts = useMemo(() => {
     let cheio = 0;
@@ -130,6 +142,10 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
             <span className="text-amber-400">Na Metade: {counts.metade}</span>
             <span className="text-zinc-600">·</span>
             <span className="text-red-400">Acabando: {counts.acabando}</span>
+            <span className="text-zinc-600">·</span>
+            <span className="text-emerald-400">Comprados: {purchaseCounts.purchased}</span>
+            <span className="text-zinc-600">·</span>
+            <span className="text-red-400">Não comprados: {purchaseCounts.pending}</span>
             {customProducts.length > 0 && (
               <>
                 <span className="text-zinc-600">·</span>
@@ -235,7 +251,13 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
               }`}
             >
               <div className="flex items-start gap-3">
-                <VonixxBottleMockup product={item} size="sm" />
+                    {item.kind === 'equipment' ? (
+                      <div className="w-20 h-24 shrink-0 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center">
+                        <Wrench className="w-8 h-8 text-blue-300" />
+                      </div>
+                    ) : (
+                      <VonixxBottleMockup product={item} size="sm" />
+                    )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-1.5">
                     <div className="text-sm font-extrabold text-zinc-100 truncate">
@@ -283,8 +305,25 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
                   <div className="text-[11px] font-mono text-amber-400/90 truncate mt-0.5">
                     {item.phLabel} · {item.dilution}
                   </div>
+                  {item.kind === 'equipment' && (
+                    <div className="text-[10px] text-blue-300 mt-1">Equipamento · {item.role}</div>
+                  )}
                 </div>
               </div>
+
+              <button
+                type="button"
+                aria-pressed={purchaseMap[item.id] ?? false}
+                onClick={() => onTogglePurchase(item.id)}
+                className={`w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-extrabold transition-colors cursor-pointer border ${
+                  purchaseMap[item.id]
+                    ? 'bg-emerald-600 text-white border-emerald-500'
+                    : 'bg-red-950/30 text-red-300 border-red-500/45 hover:bg-red-900/40'
+                }`}
+              >
+                {purchaseMap[item.id] ? <Check className="w-3.5 h-3.5" /> : <ShoppingCart className="w-3.5 h-3.5" />}
+                {purchaseMap[item.id] ? 'Comprado' : 'Não comprado'}
+              </button>
 
               <div className="grid grid-cols-3 gap-1.5">
                 {(
