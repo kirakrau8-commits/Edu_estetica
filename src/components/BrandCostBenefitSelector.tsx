@@ -89,6 +89,7 @@ export const BrandCostBenefitSelector: React.FC<BrandCostBenefitSelectorProps> =
   const [activeSubId, setActiveSubId] = useState<string>(
     () => getDefaultSubComparisonId(procedureId, searchQuery) ?? ''
   );
+  const [selectedAlternative, setSelectedAlternative] = useState<string | null>(null);
 
   useEffect(() => {
     const recommendedSub = getDefaultSubComparisonId(procedureId, searchQuery);
@@ -96,6 +97,10 @@ export const BrandCostBenefitSelector: React.FC<BrandCostBenefitSelectorProps> =
       setActiveSubId(recommendedSub);
     }
   }, [procedureId, searchQuery]);
+
+  useEffect(() => {
+    setSelectedAlternative(null);
+  }, [activeSubId, procedureId]);
 
   if (!comparison) return null;
 
@@ -279,6 +284,44 @@ export const BrandCostBenefitSelector: React.FC<BrandCostBenefitSelectorProps> =
                       <strong className="text-zinc-300">Ideal para:</strong> {opt.idealFor}
                     </div>
                   </div>
+
+                  {opt.alternative && (
+                    <div className={`mt-3 rounded-lg border p-2.5 transition-colors ${
+                      selectedAlternative === opt.alternative.brand
+                        ? 'border-emerald-500/70 bg-emerald-950/20'
+                        : 'border-emerald-500/25 bg-emerald-950/10'
+                    }`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
+                          Segunda escolha · {opt.alternative.brand}
+                        </span>
+                        <span className="text-[10px] text-emerald-400/80">mesma finalidade</span>
+                      </div>
+                      <div className="mt-1 text-[11px] font-bold text-zinc-100">
+                        {opt.alternative.productName}
+                      </div>
+                      <div className="mt-1 text-[10px] leading-snug text-zinc-400">
+                        {opt.alternative.dilution}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedAlternative(opt.alternative?.brand ?? null);
+                          onSelectTier(procedureId, opt.tier);
+                        }}
+                        aria-pressed={selectedAlternative === opt.alternative.brand}
+                        className={`mt-2 w-full rounded-md border px-2 py-1.5 text-[10px] font-bold transition-colors cursor-pointer ${
+                          selectedAlternative === opt.alternative.brand
+                            ? 'border-emerald-500 bg-emerald-600 text-white'
+                            : 'border-emerald-500/40 bg-[#18181b] text-emerald-300 hover:bg-emerald-950/40'
+                        }`}
+                      >
+                        {selectedAlternative === opt.alternative.brand
+                          ? 'Sandet selecionado'
+                          : 'Usar alternativa Sandet'}
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Google / YouTube Links + Interactive Selection Button */}

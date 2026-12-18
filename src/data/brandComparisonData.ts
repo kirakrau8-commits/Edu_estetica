@@ -14,6 +14,8 @@ export interface BrandTierOption {
   performanceNote: string;
   highlight: string;
   idealFor: string;
+  /** Alternativa de outra marca para o mesmo nível/finalidade, sem substituir a opção principal. */
+  alternative?: BrandTierOption;
 }
 
 export interface AreaSubComparison {
@@ -792,3 +794,154 @@ export const AREA_BRAND_COMPARISONS: AreaBrandComparison[] = [
     ],
   },
 ];
+
+// Alternativas Sandet verificadas no catálogo oficial (consultado em 18/12/2026).
+// Elas aparecem junto da opção Vonixx correspondente; nenhuma opção existente é removida.
+const SANDET_ALTERNATIVES: Record<string, Omit<BrandTierOption, 'tier' | 'tierLabel'>> = {
+  'caixa-de-roda': {
+    badge: 'Alternativa Sandet',
+    brand: 'Sandet',
+    productName: 'Mult Det Max (limpeza de caixa, roda e pneu)',
+    imagePath: '',
+    dilution: 'Pesada: 1:20 · Leve/delicada: 1:100 (seguir rótulo)',
+    priceRange: 'Consultar embalagem',
+    costPerCar: 'Depende da diluição',
+    performanceNote: 'APC alcalino para sujeira de uso automotivo',
+    highlight: 'O fabricante indica uso em motores, chassis, caixas de rodas, rodas e pneus. Faça teste em área pequena e não deixe secar.',
+    idealFor: 'Limpeza de manutenção e sujeira pesada em superfícies que suportam água',
+  },
+  'rodas-pneus': {
+    badge: 'Alternativa Sandet',
+    brand: 'Sandet',
+    productName: 'Mult Det Max + Nero (limpeza e selante de pneus)',
+    imagePath: '',
+    dilution: 'Mult Det Max: 1:20 a 1:100 · Nero: seguir rótulo',
+    priceRange: 'Consultar embalagem',
+    costPerCar: 'Depende da diluição',
+    performanceNote: 'Limpeza de rodas/pneus e opção de selante para pneus',
+    highlight: 'O Mult Det Max é indicado oficialmente para rodas e pneus; o Nero aparece na linha Sandet como selante para pneus.',
+    idealFor: 'Limpeza de rodas e borrachas antes do acabamento',
+  },
+  'vidros-limpeza': {
+    badge: 'Alternativa Sandet',
+    brand: 'Sandet',
+    productName: 'Visione Limpa Vidros',
+    imagePath: '',
+    dilution: 'Pronto uso · seguir rótulo',
+    priceRange: 'Consultar embalagem',
+    costPerCar: 'Depende da embalagem',
+    performanceNote: 'Limpeza de vidros sem substituir removedor de chuva ácida',
+    highlight: 'Limpa-vidros Sandet para preparar a superfície antes da proteção Scudo Vitri.',
+    idealFor: 'Vidros internos e externos na manutenção',
+  },
+  'lataria-neutro': {
+    badge: 'Alternativa Sandet',
+    brand: 'Sandet',
+    productName: 'Ph7 Detergente Neutro',
+    imagePath: '',
+    dilution: '1:100 a 1:400 (nível de sujeira)',
+    priceRange: 'Consultar embalagem',
+    costPerCar: 'Depende da diluição',
+    performanceNote: 'Shampoo neutro superconcentrado',
+    highlight: 'Indicado pelo fabricante para lataria e remoção de poeira, terra, insetos e gordura sem remover ceras ou vitrificadores.',
+    idealFor: 'Lavagem de manutenção com luva ou Snow Foam',
+  },
+  'lataria-pre-lavagem': {
+    badge: 'Alternativa Sandet',
+    brand: 'Sandet',
+    productName: 'Det Mol (carroceria e chassi)',
+    imagePath: '',
+    dilution: 'Leve: 1% · Pesada: 10%',
+    priceRange: 'Consultar embalagem',
+    costPerCar: 'Depende da diluição',
+    performanceNote: 'Limpeza pesada para carroceria e chassi',
+    highlight: 'Aplicar na superfície molhada, sem deixar secar e sem usar em superfície aquecida.',
+    idealFor: 'Pré-lavagem de veículos com barro e gordura',
+  },
+  'protecao-ceras': {
+    badge: 'Alternativa Sandet',
+    brand: 'Sandet',
+    productName: 'Ceramica Spray (cera hidrorrepelente)',
+    imagePath: '',
+    dilution: 'Pronto uso · veículo limpo, seco e frio',
+    priceRange: 'Consultar embalagem',
+    costPerCar: 'Depende da embalagem',
+    performanceNote: 'Proteção hidrorrepelente com SiO₂ e carnaúba',
+    highlight: 'Cera líquida de aplicação rápida para lataria, com toque aveludado e brilho quente.',
+    idealFor: 'Proteção e acabamento após a lavagem',
+  },
+  'motor-completo': {
+    badge: 'Alternativa Sandet',
+    brand: 'Sandet',
+    productName: 'Mult Det Max (motor)',
+    imagePath: '',
+    dilution: 'Pesada: 1:20 · Leve/delicada: 1:100',
+    priceRange: 'Consultar embalagem',
+    costPerCar: 'Depende da diluição',
+    performanceNote: 'APC alcalino indicado para motores automotivos',
+    highlight: 'Usar com motor frio, proteger componentes sensíveis, testar antes e remover com água ou pano sem deixar secar.',
+    idealFor: 'Limpeza do cofre do motor; não é verniz/finalizador térmico',
+  },
+  'interior-plasticos': {
+    badge: 'Alternativa Sandet',
+    brand: 'Sandet',
+    productName: 'Mult Det Max (painéis e plásticos)',
+    imagePath: '',
+    dilution: 'Leve/delicada: 1:100 · pesada: 1:20',
+    priceRange: 'Consultar embalagem',
+    costPerCar: 'Depende da diluição',
+    performanceNote: 'APC para superfícies internas que suportam água',
+    highlight: 'Indicado para painéis plásticos e borrachas; aplicar no pano/pincel em telas e testar em área discreta.',
+    idealFor: 'Higienização de painéis, portas e plásticos internos',
+  },
+  'couro-completo': {
+    badge: 'Alternativa Sandet',
+    brand: 'Sandet',
+    productName: 'Tratta Limpador de Couros',
+    imagePath: '',
+    dilution: 'Pronto uso · seguir modo de aplicação',
+    priceRange: 'Consultar embalagem',
+    costPerCar: 'Depende da embalagem',
+    performanceNote: 'Limpeza profunda sem ressecar o couro',
+    highlight: 'Em couro perfurado, aplicar no pano ou pincel, nunca borrifar diretamente; finalizar com microfibra seca.',
+    idealFor: 'Limpeza de bancos e revestimentos de couro',
+  },
+  'estofados-teto': {
+    badge: 'Alternativa Sandet',
+    brand: 'Sandet',
+    productName: 'Mult Det Max (estofados e carpetes)',
+    imagePath: '',
+    dilution: 'Leve/delicada: 1:100 · pesada: 1:20',
+    priceRange: 'Consultar embalagem',
+    costPerCar: 'Depende da diluição',
+    performanceNote: 'APC indicado para estofados e carpetes',
+    highlight: 'Alternativa para limpeza manual de tecidos. A página oficial não o classifica como produto de baixa espuma para extratora; usar com controle de umidade.',
+    idealFor: 'Estofados e carpetes com aplicação controlada',
+  },
+  'chassi-escapamento': {
+    badge: 'Alternativa Sandet',
+    brand: 'Sandet',
+    productName: 'X4 Supra (chassi e graxa)',
+    imagePath: '',
+    dilution: '1:100',
+    priceRange: 'Consultar embalagem',
+    costPerCar: 'Depende da diluição',
+    performanceNote: 'Desengraxante para chassi e acúmulo de óleo',
+    highlight: 'O fabricante restringe o uso a chassis, máquinas e pátios e diz para não aplicar diretamente na lataria. Exige EPI e enxágue.',
+    idealFor: 'Parte inferior do veículo, nunca na pintura da lataria',
+  },
+};
+
+for (const comparison of AREA_BRAND_COMPARISONS) {
+  for (const subComparison of comparison.subComparisons) {
+    const alternative = SANDET_ALTERNATIVES[subComparison.subId];
+    const balanceOption = subComparison.options.find((option) => option.tier === 'equilibrio');
+    if (alternative && balanceOption) {
+      balanceOption.alternative = {
+        ...alternative,
+        tier: 'equilibrio',
+        tierLabel: 'Equilíbrio · Sandet',
+      };
+    }
+  }
+}
