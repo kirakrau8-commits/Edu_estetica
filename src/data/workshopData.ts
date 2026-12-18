@@ -39,7 +39,7 @@ export const CAR_MAP_ZONES: CarMapZone[] = [
     y: 25,
     pos3d: [1.08, 0.42, 1.36],
     cameraPos3d: [4.2, 1.35, 3.15],
-    careSummary: 'Limpeza de fuligem ferrosa com Izer, pneus com Delet e caixas com Vexus ou Impact.',
+    careSummary: 'Rodas com Vexus/Izer, pneus com Delet e caixas de roda com V-Mol; finalização separada por superfície.',
     keyWarning: 'Nunca deixe Izer ou Removex secarem no sol ou em rodas diamantadas sem verniz.',
   },
   {
@@ -65,7 +65,7 @@ export const CAR_MAP_ZONES: CarMapZone[] = [
     y: 44,
     pos3d: [0.98, 0.7, -0.05],
     cameraPos3d: [4.8, 1.65, 2.25],
-    careSummary: 'Pré-lavagem com V-Mol e esfregação super lubrificada com V-Floc (2 baldes).',
+    careSummary: 'Pouco sujo: V-Floc. Muito sujo: V-Mol e Citron na pré-lavagem, seguidos de V-Floc após o enxágue.',
     keyWarning: 'Nunca esfregue barro seco direto na pintura para não criar microrriscos (swirls).',
   },
   {
@@ -1983,5 +1983,4 @@ export const PRO_TECHNIQUES_LIST: ProTechniqueItem[] = [
     keywords: ['leite', 'vomito', 'urina', 'xixi', 'cheiro forte', 'azedo', 'bactran', 'oxi-sanitizante', 'odor organico'],
   },
 ];
-
 

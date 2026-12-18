@@ -196,6 +196,9 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
                       <div className="text-[11px] text-zinc-300 line-clamp-2 mt-0.5">
                         {prod.quickAction}
                       </div>
+                      <div className="text-[11px] text-sky-300/90 line-clamp-2 mt-0.5">
+                        Onde usar: {prod.whereToUse}
+                      </div>
                       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] mt-1">
                         <span className={`font-semibold whitespace-nowrap ${getPhColor(prod.phType)}`}>
                           {prod.phLabel}
