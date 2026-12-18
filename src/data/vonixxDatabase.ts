@@ -939,7 +939,7 @@ export const PROCEDURES_DATABASE: ProcedureCardData[] = [
         {
           id: 'citron-lataria',
           name: 'Citron',
-          imagePath: '',
+          imagePath: '/imagens/citron.webp',
           phType: 'alcalino',
           phLabel: '🔵 Produto de limpeza pesada',
           dilution: 'Conforme rótulo do fabricante',
