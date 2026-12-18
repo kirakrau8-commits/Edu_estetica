@@ -11,6 +11,7 @@ import { BrandCostBenefitSelector } from './BrandCostBenefitSelector';
 import { ProAreaShowcaseStrip } from './ProAreaShowcaseStrip';
 import { ProductActionLinks } from './ProductActionLinks';
 import { BrandTierId } from '../data/brandComparisonData';
+import { BrandProductsSideBySide } from './BrandProductsSideBySide';
 
 interface ProcedureCardProps {
   procedure: ProcedureCardData;
@@ -150,66 +151,23 @@ export const ProcedureCard: React.FC<ProcedureCardProps> = ({
             Foco do Protocolo: <strong className="text-zinc-100">{activeMode.subtitle}</strong>
           </span>
           <span className="text-xs font-mono text-zinc-400 tabular-nums whitespace-nowrap shrink-0">
-            {activeMode.products.length} {activeMode.products.length === 1 ? 'produto' : 'produtos'}
+            {activeMode.products.length} Vonixx
           </span>
         </div>
 
-        {/* Section 1: Produtos Vonixx Recomendados */}
+        {/* Section 1: Produtos Vonixx + Dettagli lado a lado */}
         <div className="mb-6">
           <h4 className="text-xs font-bold text-zinc-300 mb-3">
-            Produtos Vonixx Recomendados
+            Produtos Recomendados — <span className="text-blue-300">Vonixx</span> e{' '}
+            <span className="text-amber-200">Dettagli</span>
           </h4>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {activeMode.products.map((product) => (
-              <div
-                key={product.id}
-                  className="interactive-lift flex items-start gap-3.5 p-3.5 rounded-xl bg-[#09090b]/90 border border-[#27272a]"
-              >
-                <VonixxBottleMockup product={product} size="md" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm sm:text-base font-extrabold text-zinc-100 leading-snug">
-                    {product.name}
-                  </div>
-
-                  {/* At-a-glance "O que faz" quick headline */}
-                  <div className="text-xs font-bold text-blue-300 mt-1 leading-snug">
-                    O que faz: <span className="text-zinc-100 font-semibold">{product.quickAction}</span>
-                  </div>
-
-                  <div className="mt-1.5 text-xs leading-snug text-zinc-300">
-                    <span className="font-bold text-emerald-300">Onde usar:</span>{' '}
-                    {product.whereToUse}
-                  </div>
-
-                  {/* Mandatory Colored pH Indicator + Dilution */}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs mt-1.5">
-                    <span className={`font-bold ${getPhTextClass(product.phType)}`}>
-                      {product.phLabel}
-                    </span>
-                    <span className="text-zinc-600" aria-hidden="true">·</span>
-                    <span className="font-mono text-amber-400 tabular-nums">
-                      {product.dilution}
-                    </span>
-                  </div>
-
-                  {/* Detailed explanation */}
-                  <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                    {product.role}
-                  </p>
-
-                  {/* Quick Google Shopping / YouTube Reviews */}
-                  <div className="mt-2.5 pt-2 border-t border-zinc-800/80">
-                    <ProductActionLinks
-                      brand="Vonixx"
-                      productName={product.name}
-                      compact
-                      workshopMode={workshopMode}
-                    />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <BrandProductsSideBySide
+            procedureId={procedure.id}
+            soil={soilLevel}
+            vonixxProducts={activeMode.products}
+            workshopMode={workshopMode}
+            variant="full"
+          />
 
           {/* Seletor de Marcas / Custo-Benefício (3 Opções Lado a Lado) */}
           <BrandCostBenefitSelector

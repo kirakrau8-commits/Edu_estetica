@@ -7,6 +7,7 @@ import {
 } from '../../data/vonixxDatabase';
 import { filterProductsCatalog } from '../../utils/detailingLogic';
 import { resolveAssetPath } from '../../utils/assetPath';
+import { DETTAGLI_PRODUCTS } from '../../data/dettagliDatabase';
 
 interface OfficialPhotosGalleryProps {
   onClose: () => void;
@@ -42,15 +43,23 @@ export const OfficialPhotosGallery: React.FC<OfficialPhotosGalleryProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [phFilter, setPhFilter] = useState<PhType | 'all'>('all');
+  const [brandFilter, setBrandFilter] = useState<'todas' | 'vonixx' | 'dettagli'>('todas');
   const [zoomedProduct, setZoomedProduct] = useState<VonixxCatalogItem | null>(null);
 
   const filtered = useMemo(
     () =>
-      filterProductsCatalog(VONIXX_PRODUCTS_CATALOG, {
-        query,
-        phFilter,
-      }),
-    [query, phFilter]
+      filterProductsCatalog(
+        brandFilter === 'todas'
+          ? [...VONIXX_PRODUCTS_CATALOG, ...DETTAGLI_PRODUCTS]
+          : brandFilter === 'dettagli'
+          ? DETTAGLI_PRODUCTS
+          : VONIXX_PRODUCTS_CATALOG,
+        {
+          query,
+          phFilter,
+        }
+      ),
+    [query, phFilter, brandFilter]
   );
 
   return (
@@ -102,6 +111,32 @@ export const OfficialPhotosGallery: React.FC<OfficialPhotosGalleryProps> = ({
               <X className="w-3.5 h-3.5" />
             </button>
           )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 mb-3">
+          {([
+            { id: 'todas' as const, label: `Todas as marcas (${VONIXX_PRODUCTS_CATALOG.length + DETTAGLI_PRODUCTS.length})` },
+            { id: 'vonixx' as const, label: `Vonixx (${VONIXX_PRODUCTS_CATALOG.length})` },
+            { id: 'dettagli' as const, label: `Dettagli (${DETTAGLI_PRODUCTS.length})` },
+          ]).map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => setBrandFilter(b.id)}
+              aria-pressed={brandFilter === b.id}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap border ${
+                brandFilter === b.id
+                  ? b.id === 'dettagli'
+                    ? 'bg-amber-500 text-zinc-950 border-amber-400'
+                    : b.id === 'vonixx'
+                    ? 'bg-blue-600 text-white border-blue-500'
+                    : 'bg-zinc-200 text-zinc-950 border-zinc-100'
+                  : 'bg-[#09090b] border-[#27272a] text-zinc-300 hover:border-zinc-600'
+              }`}
+            >
+              {b.label}
+            </button>
+          ))}
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -187,6 +222,15 @@ export const OfficialPhotosGallery: React.FC<OfficialPhotosGalleryProps> = ({
                       aria-label="Foto oficial verificada"
                     />
                   </div>
+                  <span
+                    className={`inline-flex mt-1 px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase tracking-wide ${
+                      (item as { brand?: string }).brand === 'Dettagli'
+                        ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+                        : 'bg-blue-500/15 border-blue-500/40 text-blue-200'
+                    }`}
+                  >
+                    {(item as { brand?: string }).brand || 'Vonixx'}
+                  </span>
                   <h3 className="text-xs sm:text-sm font-extrabold text-zinc-100 mt-1 leading-snug">
                     {item.name}
                   </h3>

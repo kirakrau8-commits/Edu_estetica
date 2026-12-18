@@ -376,6 +376,8 @@ export interface ExtendedVonixxCatalogItem extends VonixxCatalogItem {
   volume?: string;
   isCustom?: boolean;
   addedByAi?: boolean;
+  /** Faixa de preço média (produtos de catálogo como Dettagli) */
+  price?: string;
 }
 
 export function customProductToVonixxItem(

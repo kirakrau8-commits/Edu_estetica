@@ -84,6 +84,7 @@ import {
   customProductToVonixxItem,
   ExtendedVonixxCatalogItem,
 } from '../utils/customProductsLogic';
+import { DETTAGLI_PRODUCTS } from '../data/dettagliDatabase';
 
 type ToolGroup = 'box' | 'diagnostico' | 'guias';
 
@@ -237,6 +238,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   const [catalogMode, setCatalogMode] = useState<'pro-br' | 'products' | 'equipment'>('pro-br');
   const [catalogSearch, setCatalogSearch] = useState<string>('');
   const [catalogPhFilter, setCatalogPhFilter] = useState<PhType | 'all'>('all');
+  const [catalogBrandFilter, setCatalogBrandFilter] = useState<'todas' | 'vonixx' | 'dettagli'>('todas');
   const [equipmentSearch, setEquipmentSearch] = useState<string>('');
   const [equipmentAreaFilter, setEquipmentAreaFilter] = useState<EquipmentArea | 'Todos'>('Todos');
 
@@ -256,7 +258,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
 
   const allVonixxCatalog = useMemo<ExtendedVonixxCatalogItem[]>(() => {
     const customItems = customProducts.map(customProductToVonixxItem);
-    return [...customItems, ...VONIXX_PRODUCTS_CATALOG];
+    return [...customItems, ...VONIXX_PRODUCTS_CATALOG, ...DETTAGLI_PRODUCTS];
   }, [customProducts]);
 
   const lowStockCount = useMemo(
@@ -266,12 +268,18 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   );
 
   const filteredCatalog = useMemo(
-    () =>
-      filterProductsCatalog(allVonixxCatalog, {
+    () => {
+      const byBrand = allVonixxCatalog.filter((item) => {
+        if (catalogBrandFilter === 'todas') return true;
+        const isDettagli = (item.brand ?? '') === 'Dettagli';
+        return catalogBrandFilter === 'dettagli' ? isDettagli : !isDettagli;
+      });
+      return filterProductsCatalog(byBrand, {
         query: catalogSearch,
         phFilter: catalogPhFilter,
-      }) as ExtendedVonixxCatalogItem[],
-    [allVonixxCatalog, catalogSearch, catalogPhFilter]
+      }) as ExtendedVonixxCatalogItem[];
+    },
+    [allVonixxCatalog, catalogSearch, catalogPhFilter, catalogBrandFilter]
   );
 
   const filteredEquipment = useMemo(
@@ -897,7 +905,36 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          { id: 'todas' as const, label: `Todas as marcas (${allVonixxCatalog.length})` },
+                          { id: 'vonixx' as const, label: `Vonixx (${VONIXX_PRODUCTS_CATALOG.length})` },
+                          { id: 'dettagli' as const, label: `Dettagli (${DETTAGLI_PRODUCTS.length})` },
+                        ]
+                      ).map((b) => (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => setCatalogBrandFilter(b.id)}
+                          aria-pressed={catalogBrandFilter === b.id}
+                          className={`px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
+                            catalogBrandFilter === b.id
+                              ? b.id === 'dettagli'
+                                ? 'bg-amber-500 text-zinc-950 border-amber-400'
+                                : b.id === 'vonixx'
+                                ? 'bg-blue-600 text-white border-blue-500'
+                                : 'bg-zinc-200 text-zinc-950 border-zinc-100'
+                              : 'bg-[#09090b] border-[#27272a] text-zinc-300 hover:text-zinc-100 hover:border-zinc-600'
+                          }`}
+                        >
+                          {b.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar mb-4">
                       {BASE_PH_FILTERS.map((f) => {
                         const isActive = catalogPhFilter === f.id;
                         const label =
@@ -919,7 +956,6 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                           </button>
                         );
                       })}
-                    </div>
                   </div>
 
                   {filteredCatalog.length === 0 ? (
@@ -969,6 +1005,25 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                                   </button>
                                 )}
                               </div>
+                              {!item.isCustom && (
+                                <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                  <span
+                                    className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase tracking-wide ${
+                                      item.brand === 'Dettagli'
+                                        ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+                                        : 'bg-blue-500/15 border-blue-500/40 text-blue-200'
+                                    }`}
+                                  >
+                                    {item.brand || 'Vonixx'}
+                                  </span>
+                                  {item.volume && (
+                                    <span className="text-[10px] font-mono text-zinc-400">{item.volume}</span>
+                                  )}
+                                  {item.price && (
+                                    <span className="text-[10px] font-mono text-emerald-300">{item.price}</span>
+                                  )}
+                                </div>
+                              )}
                               {item.isCustom && (
                                 <div className="flex flex-wrap items-center gap-1.5 mt-1">
                                   {item.brand && (

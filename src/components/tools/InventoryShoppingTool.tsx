@@ -11,6 +11,7 @@ import {
   ExtendedVonixxCatalogItem,
 } from '../../utils/customProductsLogic';
 import { VonixxBottleMockup } from '../VonixxBottleMockup';
+import { DETTAGLI_PRODUCTS } from '../../data/dettagliDatabase';
 
 interface InventoryShoppingToolProps {
   onClose: () => void;
@@ -39,12 +40,18 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
 }) => {
   const [search, setSearch] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'all' | StockStatus>('all');
+  const [brandFilter, setBrandFilter] = useState<'todas' | 'vonixx' | 'dettagli' | 'outras'>('todas');
   const [includeHalfInList, setIncludeHalfInList] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
 
   const allProducts = useMemo<InventoryItem[]>(() => {
     const customItems = customProducts.map(customProductToVonixxItem);
-    return [...customItems, ...VONIXX_PRODUCTS_CATALOG, ...HEADLIGHT_POLISH_PURCHASE_ITEMS];
+    return [
+      ...customItems,
+      ...VONIXX_PRODUCTS_CATALOG,
+      ...DETTAGLI_PRODUCTS,
+      ...HEADLIGHT_POLISH_PURCHASE_ITEMS,
+    ];
   }, [customProducts]);
 
   const purchaseCounts = useMemo(() => {
@@ -70,6 +77,10 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
     return allProducts.filter((item) => {
       const status = stockMap[item.id] ?? 'cheio';
       if (statusFilter !== 'all' && status !== statusFilter) return false;
+      const isDettagli = (item.brand ?? '') === 'Dettagli';
+      if (brandFilter === 'dettagli' && !isDettagli) return false;
+      if (brandFilter === 'vonixx' && isDettagli) return false;
+      if (brandFilter === 'outras' && (isDettagli || !item.brand)) return false;
       if (!q) return true;
       return (
         normalizeSearchText(item.name).includes(q) ||
@@ -78,7 +89,7 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
         normalizeSearchText(item.quickAction).includes(q)
       );
     });
-  }, [allProducts, search, statusFilter, stockMap]);
+  }, [allProducts, search, statusFilter, stockMap, brandFilter]);
 
   const shopping = useMemo(
     () => buildShoppingListText(allProducts, stockMap, includeHalfInList),
@@ -213,6 +224,33 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: 'todas' as const, label: 'Todas as marcas' },
+              { id: 'vonixx' as const, label: `Vonixx (${VONIXX_PRODUCTS_CATALOG.length})` },
+              { id: 'dettagli' as const, label: `Dettagli (${DETTAGLI_PRODUCTS.length})` },
+              { id: 'outras' as const, label: 'Outras marcas' },
+            ]
+          ).map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => setBrandFilter(b.id)}
+              aria-pressed={brandFilter === b.id}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap border ${
+                brandFilter === b.id
+                  ? b.id === 'dettagli'
+                    ? 'bg-amber-500 text-zinc-950 border-amber-400'
+                    : 'bg-blue-600 text-white border-blue-500'
+                  : 'bg-[#09090b] border-[#27272a] text-zinc-300 hover:border-zinc-600'
+              }`}
+            >
+              {b.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'all' as const, label: `Todos (${allProducts.length})` },
             { id: 'acabando' as const, label: `Acabando (${counts.acabando})` },
@@ -275,6 +313,22 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
                       </button>
                     )}
                   </div>
+                  {!item.isCustom && (
+                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5 mb-0.5">
+                      <span
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase tracking-wide ${
+                          item.brand === 'Dettagli'
+                            ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+                            : 'bg-blue-500/15 border-blue-500/40 text-blue-200'
+                        }`}
+                      >
+                        {item.brand || 'Vonixx'}
+                      </span>
+                      {item.price && (
+                        <span className="text-[10px] font-mono text-emerald-300">{item.price}</span>
+                      )}
+                    </div>
+                  )}
                   {item.isCustom && (
                     <div className="flex flex-wrap items-center gap-1.5 mt-0.5 mb-0.5">
                       {item.brand && (

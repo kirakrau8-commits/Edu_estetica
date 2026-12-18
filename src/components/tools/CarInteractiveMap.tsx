@@ -23,6 +23,7 @@ import { ProAreaShowcaseStrip } from '../ProAreaShowcaseStrip';
 import { ProductActionLinks } from '../ProductActionLinks';
 import { BrandTierId } from '../../data/brandComparisonData';
 import { PROCEDURE_TO_TOPIC_VIEW, WorkspaceViewId } from '../../data/navigationTree';
+import { BrandProductsSideBySide } from '../BrandProductsSideBySide';
 
 interface CarInteractiveMapProps {
   onClose: () => void;
@@ -126,7 +127,7 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Left: Interactive 3D Sports Coupe Detailing Studio */}
-        <div className="lg:col-span-6 flex flex-col">
+        <div className="lg:col-span-5 flex flex-col">
           <SportsCoupe3D
             zones={CAR_MAP_ZONES}
             selectedZoneId={selectedZone.id}
@@ -136,7 +137,7 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
         </div>
 
         {/* Right: Focused Area Card (ONLY Products, Equipments, Steps & Warning for clicked part) */}
-        <div className="lg:col-span-6 rounded-xl bg-[#09090b] border border-[#27272a] p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-7 rounded-xl bg-[#09090b] border border-[#27272a] p-4 sm:p-5 flex flex-col justify-between gap-4">
           <div className="space-y-4">
             {/* Header + Soil Toggle */}
             <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#27272a]">
@@ -176,50 +177,23 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
               </div>
             </div>
 
-            {/* Recommended Vonixx Products (Real Photos) */}
+            {/* Recommended Products: Vonixx e Dettagli lado a lado */}
             <div>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300 mb-2.5">
                 <Droplets className="w-4 h-4 text-blue-400" />
-                <span>Produtos Vonixx para {selectedZone.shortLabel} ({modeData.products.length})</span>
+                <span>
+                  Produtos para {selectedZone.shortLabel} —{' '}
+                  <span className="text-blue-300">Vonixx</span> e{' '}
+                  <span className="text-amber-200">Dettagli</span>
+                </span>
               </div>
-              <div className="grid grid-cols-1 2xl:grid-cols-2 gap-2.5">
-                {modeData.products.map((prod) => (
-                  <div
-                    key={prod.name}
-                    className="flex items-center gap-3 p-2.5 rounded-lg bg-[#18181b] border border-[#27272a]"
-                  >
-                    <VonixxBottleMockup product={prod} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-extrabold text-zinc-100 truncate">
-                        {prod.name}
-                      </div>
-                      <div className="text-[11px] text-zinc-300 line-clamp-2 mt-0.5">
-                        {prod.quickAction}
-                      </div>
-                      <div className="text-[11px] text-sky-300/90 line-clamp-2 mt-0.5">
-                        Onde usar: {prod.whereToUse}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] mt-1">
-                        <span className={`font-semibold whitespace-nowrap ${getPhColor(prod.phType)}`}>
-                          {prod.phLabel}
-                        </span>
-                        <span className="text-zinc-600" aria-hidden="true">·</span>
-                        <span className="font-mono text-amber-400 tabular-nums whitespace-nowrap">
-                          {prod.dilution}
-                        </span>
-                      </div>
-                      <div className="mt-2">
-                        <ProductActionLinks
-                          brand="Vonixx"
-                          productName={prod.name}
-                          compact
-                          workshopMode={workshopMode}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <BrandProductsSideBySide
+                procedureId={procedure.id}
+                soil={soilLevel}
+                vonixxProducts={modeData.products}
+                workshopMode={workshopMode}
+                variant="compact"
+              />
             </div>
 
             {/* Required Equipments (Real Photos) */}

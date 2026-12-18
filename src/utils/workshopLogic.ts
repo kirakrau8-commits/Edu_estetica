@@ -166,26 +166,47 @@ export function buildShoppingListText(
   if (itemsToBuy.length === 0) {
     return {
       itemsToBuy,
-      formattedText: 'TOP Detail — Estoque em dia! Nenhum produto Vonixx marcado para reposição.',
+      formattedText: 'TOP Detail — Estoque em dia! Nenhum produto marcado para reposição.',
     };
   }
 
-  const urgent = itemsToBuy.filter((x) => x.status === 'acabando');
-  const half = itemsToBuy.filter((x) => x.status === 'metade');
+  const brandOf = (item: VonixxCatalogItem) =>
+    (item as VonixxCatalogItem & { brand?: string }).brand || 'Vonixx';
+  const priceOf = (item: VonixxCatalogItem) => {
+    const p = (item as VonixxCatalogItem & { price?: string }).price;
+    return p ? ` — ${p}` : '';
+  };
 
-  const lines: string[] = ['📋 LISTA DE COMPRAS — TOP DETAIL (LINHA VONIXX)'];
-  if (urgent.length > 0) {
+  const lines: string[] = ['📋 LISTA DE COMPRAS — TOP DETAIL'];
+  const groups = [
+    { brand: 'Vonixx', title: '🔵 LINHA VONIXX' },
+    { brand: 'Dettagli', title: '🟡 LINHA DETTAGLI' },
+  ];
+  for (const g of groups) {
+    const urgent = itemsToBuy.filter(
+      (x) => x.status === 'acabando' && (brandOf(x.item) === g.brand || (g.brand === 'Vonixx' && brandOf(x.item) === ''))
+    );
+    const half = itemsToBuy.filter(
+      (x) => x.status === 'metade' && (brandOf(x.item) === g.brand || (g.brand === 'Vonixx' && brandOf(x.item) === ''))
+    );
+    if (urgent.length === 0 && half.length === 0) continue;
     lines.push('');
-    lines.push('🔴 URGENTE (Acabando):');
-    for (const { item } of urgent) {
-      lines.push(`- ${item.name} (${item.whereToUse})`);
+    lines.push(g.title);
+    if (urgent.length > 0) {
+      lines.push('  🔴 URGENTE (Acabando):');
+      for (const { item } of urgent) lines.push(`  - ${item.name} (${item.whereToUse})${priceOf(item)}`);
+    }
+    if (half.length > 0) {
+      lines.push('  🟡 ATENÇÃO (Na Metade):');
+      for (const { item } of half) lines.push(`  - ${item.name} (${item.whereToUse})${priceOf(item)}`);
     }
   }
-  if (half.length > 0) {
+  const others = itemsToBuy.filter((x) => !['Vonixx', 'Dettagli'].includes(brandOf(x.item)));
+  if (others.length > 0) {
     lines.push('');
-    lines.push('🟡 ATENÇÃO (Na Metade):');
-    for (const { item } of half) {
-      lines.push(`- ${item.name} (${item.whereToUse})`);
+    lines.push('⚪ OUTRAS MARCAS / EQUIPAMENTOS:');
+    for (const { item, status } of others) {
+      lines.push(`  - ${status === 'acabando' ? '🔴' : '🟡'} ${item.name} (${item.whereToUse})`);
     }
   }
   lines.push('');
