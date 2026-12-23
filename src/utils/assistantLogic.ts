@@ -427,9 +427,8 @@ export function parseBoldTextParts(input: string): TextSegment[] {
 }
 
 /**
- * Deterministic technical knowledge-base fallback used ONLY when the server
- * `/api/assistant/chat` is unavailable (e.g. static GitHub Pages or offline PWA).
- * Always returns short, fast-to-read answers (3–4 short lines).
+ * Deterministic technical knowledge-base fallback used when a reliable local
+ * answer exists or the server `/api/assistant/chat` is unavailable.
  */
 export function answerFromLocalKnowledgeBase(
   rawQuestion: string,
@@ -489,13 +488,24 @@ export function answerFromLocalKnowledgeBase(
     );
   }
 
-  // 3. Headliner (forro de teto)
+  // 3. Headliner (forro de teto): answer risk questions before product advice.
+  if (
+    /forro de teto|teto/.test(q) &&
+    /extrator|extratora|cair|descolar|soltar|enchar|molhar|borrifar|borrif/.test(q)
+  ) {
+    return (
+      '⚠️ **Sim, existe risco de o forro descolar — principalmente se ficar encharcado; não dá para garantir que isso aconteça em todo Cruze.**\n' +
+      'O tecido do teto é colado a uma espuma e o conjunto pode se soltar com excesso de água/produto, sucção ou pressão da extratora, além de envelhecimento da cola. Borrifar pouco produto no pano é diferente de borrifar diretamente e saturar o teto.\n' +
+      '• **Mais seguro:** não use extratora no forro. Aplique pouca solução no pano, teste num canto discreto, limpe sem esfregar forte e seque logo, mantendo portas abertas.\n' +
+      '• **Produto:** se usar Sintra Pro, a orientação local é 1:10; confirme o rótulo e teste antes. Se o forro já estiver cedendo, evite molhar e procure um profissional.'
+    );
+  }
+
   if (/forro de teto|teto/.test(q) && /sintra|limp|dilu|higien|teto/.test(q)) {
     return (
-      '✅ **Forro de teto sem descolar:**\n' +
-      '• **Produto:** Sintra Pro **1:10** (ou Sintra Fast pronto uso).\n' +
-      '• **Como aplicar:** Borrife no pano (nunca direto no teto) e seque logo em seguida.\n' +
-      '⚠️ Não use extratora e não encharque o tecido.'
+      'Para limpar o forro, use pouca umidade: aplique a solução no pano, nunca direto no teto, faça movimentos leves e seque logo.\n' +
+      '• **Sintra Pro:** a orientação local é **1:10**; confirme a diluição no rótulo e teste primeiro numa área discreta.\n' +
+      '⚠️ Evite extratora e não encharque: excesso de umidade pode comprometer a cola e fazer o forro ceder. Se já estiver soltando, não molhe.'
     );
   }
 

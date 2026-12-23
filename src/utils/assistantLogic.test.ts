@@ -101,20 +101,31 @@ test('parseBoldTextParts converts markdown bold cleanly without leaving stray as
   ]);
 });
 
-test('answerFromLocalKnowledgeBase returns short, scannable answers for mixing, acid rain, headliner, and custom brands', () => {
+test('answerFromLocalKnowledgeBase responds to the asked question with relevant technical detail', () => {
   const mixReply = answerFromLocalKnowledgeBase('Posso misturar V-Mol com Izer no mesmo borrifador?');
   assert.match(mixReply, /Não misture/i);
-  assert.ok(mixReply.length < 280, 'Mixing reply should be short and fast to read');
+  assert.match(mixReply, /Não misture/i);
 
   const mirrorReply = answerFromLocalKnowledgeBase('Como tirar chuva ácida de retrovisor sem risco?');
   assert.match(mirrorReply, /Prizm/i);
   assert.match(mirrorReply, /V-Cut/i);
-  assert.ok(mirrorReply.length < 280, 'Mirror reply should be short and fast to read');
+  assert.match(mirrorReply, /retrovisor/i);
 
   const roofReply = answerFromLocalKnowledgeBase('Qual diluição do Sintra Pro para limpar forro de teto?');
   assert.match(roofReply, /1:10/i);
   assert.match(roofReply, /teto/i);
-  assert.ok(roofReply.length < 280, 'Headliner reply should be short and fast to read');
+  assert.match(roofReply, /teste/i);
+  assert.match(roofReply, /encharque/i);
+
+  const roofRiskReply = answerFromLocalKnowledgeBase(
+    'O forro do teto do Cruze pode cair se eu usar extratora e borrifar produto?'
+  );
+  assert.match(roofRiskReply, /Sim, existe risco/i);
+  assert.match(roofRiskReply, /Cruze/i);
+  assert.match(roofRiskReply, /extratora/i);
+  assert.match(roofRiskReply, /Borrifar pouco produto no pano é diferente/i);
+  assert.match(roofRiskReply, /cola/i);
+  assert.match(roofRiskReply, /teste/i);
 
   const customProducts: CustomDetailingProduct[] = [
     {
