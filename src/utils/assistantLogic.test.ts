@@ -99,6 +99,18 @@ test('parseBoldTextParts converts markdown bold cleanly without leaving stray as
     { text: 'V-Mol 1:50', bold: true },
     { text: ' na sombra.', bold: false },
   ]);
+
+  assert.deepEqual(
+    parseBoldTextParts('Fonte: [Fabricante](https://example.com/guia)'),
+    [
+      { text: 'Fonte: ', bold: false },
+      { text: 'Fabricante', bold: false, url: 'https://example.com/guia' },
+    ]
+  );
+  assert.deepEqual(
+    parseBoldTextParts('[link](javascript:alert(1))'),
+    [{ text: '[link](javascript:alert(1))', bold: false }]
+  );
 });
 
 test('answerFromLocalKnowledgeBase responds to the asked question with relevant technical detail', () => {

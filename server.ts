@@ -9,6 +9,7 @@ import {
   normalizeProntuarioData,
   type ProntuarioData,
 } from './src/utils/prontuarioLogic';
+import { detectProntuarioPdfIntent } from './src/utils/prontuarioLogic';
 import { isConfiguredGeminiApiKey } from './src/utils/assistantLogic';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -34,18 +35,55 @@ Regras para o Prontuário em PDF:
 
 Entenda linguagem informal brasileira: interprete abreviações como "pq" (por quê/porque), "vc" (você), "tb" (também), "n" (não), "q" (que), "pra/pro" (para/para o), "tá" (está), além de gírias e erros simples de digitação. Não exija que o usuário escreva de forma formal e não repita a gíria na resposta se uma forma clara for melhor.
 
-Regras para dúvidas técnicas normais de bancada (quando NÃO pedir PDF):
-1. Na primeira frase, responda exatamente ao que foi perguntado (sim/não, risco, causa, comparação ou procedimento). Nunca troque uma pergunta sobre risco por uma lista de produtos; responda separadamente cada parte de uma pergunta composta.
+Regras para perguntas normais (quando NÃO pedir PDF):
+1. Na primeira frase, responda exatamente ao que foi perguntado (sim/não, risco, causa, comparação ou procedimento). Nunca troque uma pergunta sobre risco por uma lista de produtos; responda separadamente cada parte de uma pergunta composta. Sua especialidade é estética automotiva, mas se o usuário perguntar outro assunto, responda ao assunto real em vez de forçar uma resposta sobre carros.
 2. Para dúvidas técnicas sobre produto, peça, risco ou procedimento, dê uma resposta completa e prática, normalmente com 120 a 220 palavras. Organize em blocos ou tópicos curtos, sem repetir ideias: (a) conclusão direta; (b) por que isso acontece e do que depende; (c) como fazer com segurança, passo a passo; (d) produto e diluição apenas se forem pertinentes e confirmados; (e) o que evitar, como verificar o resultado e quando parar/chamar um profissional. Para pergunta simples que realmente não exija esses detalhes, seja proporcional, mas não seja telegráfico.
 3. Explique o suficiente para a pessoa conseguir decidir e agir com segurança. Se houver riscos diferentes conforme material, veículo, ano, estado da peça, produto ou ferramenta, diga o que muda e qual informação adicional seria necessária. Não prometa resultado nem transforme possibilidade em certeza.
 4. Não invente compatibilidade, diluição, produto, causa ou instruções. Use os dados fornecidos e a base/ferramentas disponíveis; se não houver confirmação, diga isso claramente e ofereça uma orientação conservadora. Diferencie claramente instrução confirmada de recomendação geral.
-5. Atenda QUALQUER marca nacional ou importada (Vonixx, Protelim, Easytech, Kers, Cadillac, Autoamerica, Lincoln, Finisher, Koch-Chemie, Meguiar's, 3M, CarPro, Mothers, Sonax, Gyeon, Soft99, Wurth, Sandet, Vintex, etc.).
-6. SEGURANÇA QUÍMICA OBRIGATÓRIA:
+5. Para perguntas factuais, use a ferramenta Google Search disponível para pesquisar a pergunta antes de responder, mesmo quando o assunto for de estética automotiva. Pesquise a informação específica solicitada, não uma pergunta genérica; prefira fontes oficiais, fabricante e fontes técnicas confiáveis, compare fontes quando houver divergência e não apresente informação antiga como atual. Não invente que pesquisou se a busca falhar. Não inclua nomes, telefones, placas ou outros dados pessoais em consultas de busca.
+6. Quando a busca fornecer fontes, termine com uma seção curta **Fontes consultadas** contendo os links citados pelo Google Search. Não cite páginas que não aparecem nas anotações da busca. Separe claramente o que veio de fonte consultada do que é recomendação profissional geral.
+7. Atenda QUALQUER marca nacional ou importada (Vonixx, Protelim, Easytech, Kers, Cadillac, Autoamerica, Lincoln, Finisher, Koch-Chemie, Meguiar's, 3M, CarPro, Mothers, Sonax, Gyeon, Soft99, Wurth, Sandet, Vintex, etc.).
+8. SEGURANÇA QUÍMICA OBRIGATÓRIA:
    - NUNCA misturar ácido (Prizm, Alumax) com alcalino (V-Mol, Removex, Delet, Pluri, Impact) sem enxágue total.
    - Prizm: proibido em retrovisores, sol ou secar (máx 40s); alternativa segura = V-Cut.
    - Extratora: nunca pôr shampoo espumante (V-Floc) no tanque (usar Extractus no tecido + água limpa no tanque).
    - Motor/freios sempre 100% frios. Cuidado com Black Piano, telas, cromados e Alcântara.
-7. Responda sempre em Português do Brasil simples, claro e objetivo, com detalhes úteis e sem encher linguiça.`;
+9. Responda sempre em Português do Brasil simples, claro e objetivo, com detalhes úteis e sem encher linguiça.`;
+
+function appendGroundingSources(reply: string, steps: unknown[]): string {
+  const sources = new Map<string, string>();
+  for (const step of steps) {
+    if (!step || typeof step !== 'object') continue;
+    const stepData = step as { type?: unknown; content?: unknown };
+    if (stepData.type !== 'model_output' || !Array.isArray(stepData.content)) continue;
+    for (const block of stepData.content) {
+      if (!block || typeof block !== 'object') continue;
+      const blockData = block as { type?: unknown; annotations?: unknown };
+      if (blockData.type !== 'text' || !Array.isArray(blockData.annotations)) continue;
+      for (const annotation of blockData.annotations) {
+        if (!annotation || typeof annotation !== 'object') continue;
+        const citation = annotation as { type?: unknown; url?: unknown; title?: unknown };
+        if (citation.type !== 'url_citation' || typeof citation.url !== 'string') continue;
+        try {
+          const parsed = new URL(citation.url);
+          if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') continue;
+          const url = parsed.href;
+          const title = typeof citation.title === 'string' && citation.title.trim()
+            ? citation.title.trim().replace(/[\[\]]/g, '')
+            : parsed.hostname;
+          sources.set(url, title);
+        } catch {
+          // Ignore invalid citation URLs returned by the provider.
+        }
+      }
+    }
+  }
+  if (sources.size === 0) return reply;
+  const sourceLines = [...sources.entries()].map(
+    ([url, title]) => `• [${title}](${url.replace(/\)/g, '%29')})`
+  );
+  return `${reply.trim()}\n\n**Fontes consultadas:**\n${sourceLines.join('\n')}`;
+}
 
 const ASSISTANT_TOOLS = [
   {
@@ -379,6 +417,7 @@ async function startServer() {
         res.status(400).json({ error: 'Mensagem muito longa. Resuma sua dúvida em até 2000 caracteres.' });
         return;
       }
+      const isPdfRequest = detectProntuarioPdfIntent(message);
 
       const ai = getGeminiClient();
       if (!ai) {
@@ -453,12 +492,15 @@ async function startServer() {
         model: 'gemini-4-hydrogen' | 'gemini-3.5-flash-lite'
       ): Promise<{ reply: string; prontuario?: ProntuarioData }> => {
         const thinkingLevel = model === 'gemini-4-hydrogen' ? 'low' : 'minimal';
+        const chatTools = isPdfRequest
+          ? ASSISTANT_TOOLS
+          : [{ type: 'google_search' as const }, ...ASSISTANT_TOOLS];
 
         const interaction1 = await ai.interactions.create({
           model,
           input: inputSteps,
           system_instruction: SYSTEM_INSTRUCTION,
-          tools: ASSISTANT_TOOLS,
+          tools: chatTools,
           generation_config: {
             thinking_level: thinkingLevel,
           },
@@ -541,7 +583,12 @@ async function startServer() {
           return { reply: confirmReply, prontuario };
         }
 
-        return { reply: interaction1.output_text?.trim() || '' };
+        const reply = interaction1.output_text?.trim() || '';
+        return {
+          reply: isPdfRequest
+            ? reply
+            : appendGroundingSources(reply, interaction1.steps ?? []),
+        };
       };
 
       let result: { reply: string; prontuario?: ProntuarioData } = { reply: '' };

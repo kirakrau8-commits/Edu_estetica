@@ -407,20 +407,24 @@ export function expandBrazilianChatShortcuts(input: string): string {
 export interface TextSegment {
   text: string;
   bold: boolean;
+  url?: string;
 }
 
 /**
- * Splits markdown `**bold**` markers into structured segments so chat bubbles
- * display clean bold typography without raw asterisks.
+ * Splits markdown bold and safe HTTP(S) links into structured segments for chat bubbles.
  */
 export function parseBoldTextParts(input: string): TextSegment[] {
   if (!input) return [];
-  const parts = input.split(/(\*\*[^*]+\*\*)/g);
+  const parts = input.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g);
   return parts
     .filter((p) => p.length > 0)
     .map((part) => {
       if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
         return { text: part.slice(2, -2), bold: true };
+      }
+      const link = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/i);
+      if (link) {
+        return { text: link[1], bold: false, url: link[2] };
       }
       return { text: part.replace(/\*/g, ''), bold: false };
     });

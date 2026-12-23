@@ -92,9 +92,12 @@ function buildSafeLocalReply(
   customProducts: CustomDetailingProduct[]
 ): string {
   if (hasLocalKnowledgeBaseAnswer(prompt, customProducts)) {
-    return answerFromLocalKnowledgeBase(prompt, customProducts);
+    return (
+      '⚠️ **Não consegui consultar a internet agora.** A orientação abaixo vem apenas da base local do app, não de uma busca atualizada na web.\n\n' +
+      answerFromLocalKnowledgeBase(prompt, customProducts)
+    );
   }
-  return 'Não consegui confirmar essa orientação técnica agora. Vou evitar inventar uma resposta. Tente novamente em alguns segundos ou descreva a peça, o produto e o tipo de mancha/dano.';
+  return '⚠️ Não consegui acessar a IA nem consultar a internet agora, então não vou inventar uma resposta. Tente novamente quando a conexão voltar ou descreva a peça, o produto e a situação para eu orientar com o que estiver confirmado na base local.';
 }
 
 function getInitialChatTheme(): ChatThemeMode {
@@ -131,6 +134,16 @@ const FormattedMessageText: React.FC<{ text: string; isDark: boolean }> = ({
                 >
                   {seg.text}
                 </strong>
+              ) : seg.url ? (
+                <a
+                  key={segIdx}
+                  href={seg.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`underline underline-offset-2 ${isDark ? 'text-sky-300' : 'text-blue-700'}`}
+                >
+                  {seg.text}
+                </a>
               ) : (
                 <React.Fragment key={segIdx}>{seg.text}</React.Fragment>
               )
@@ -315,24 +328,10 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
     }
 
     const isPdfRequest = detectProntuarioPdfIntent(trimmed);
-    if (!isPdfRequest && hasLocalKnowledgeBaseAnswer(trimmed, customProducts)) {
-      const localReply = answerFromLocalKnowledgeBase(trimmed, customProducts);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `local-fast-${Date.now()}`,
-          role: 'assistant',
-          text: localReply,
-          isLocalFallback: true,
-        },
-      ]);
-      setLoading(false);
-      setLoadingLabel('Respondendo...');
-      sendingRef.current = false;
-      return;
-    }
     setLoadingLabel(
-      isPdfRequest ? 'Gerando Prontuário em PDF...' : 'Respondendo...'
+      isPdfRequest
+        ? 'Gerando Prontuário em PDF...'
+        : 'Pesquisando na web e preparando a resposta...'
     );
     try {
       const result = await postJsonWithPwaRetry<{
@@ -347,7 +346,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
         },
         {
           signal: controller.signal,
-            perAttemptTimeoutMs: isPdfRequest ? 22000 : 7000,
+            perAttemptTimeoutMs: isPdfRequest ? 22000 : 30000,
           maxRetries: isPdfRequest ? 1 : 0,
         }
       );
