@@ -494,18 +494,19 @@ export function answerFromLocalKnowledgeBase(
     /extrator|extratora|cair|descolar|soltar|enchar|molhar|borrifar|borrif/.test(q)
   ) {
     return (
-      '⚠️ **Sim, existe risco de o forro descolar — principalmente se ficar encharcado; não dá para garantir que isso aconteça em todo Cruze.**\n' +
-      'O tecido do teto é colado a uma espuma e o conjunto pode se soltar com excesso de água/produto, sucção ou pressão da extratora, além de envelhecimento da cola. Borrifar pouco produto no pano é diferente de borrifar diretamente e saturar o teto.\n' +
-      '• **Mais seguro:** não use extratora no forro. Aplique pouca solução no pano, teste num canto discreto, limpe sem esfregar forte e seque logo, mantendo portas abertas.\n' +
-      '• **Produto:** se usar Sintra Pro, a orientação local é 1:10; confirme o rótulo e teste antes. Se o forro já estiver cedendo, evite molhar e procure um profissional.'
+      '⚠️ **Sim, pode descolar, mas não é automático:** o risco aumenta se o forro ficar encharcado ou já estiver velho, com a cola enfraquecida. Não dá para afirmar que acontecerá em todo Cruze; o ano e o estado atual do forro importam.\n\n' +
+      'O tecido é laminado a uma espuma e colado ao teto. Quando entra líquido demais, a espuma pode reter umidade e o conjunto fica mais vulnerável a ceder. Borrifar uma pequena quantidade no pano é diferente de borrifar direto até molhar a espuma. A extratora também pode deixar umidade excessiva ou forçar um revestimento já fragilizado; por isso, o mais prudente é não usá-la nessa peça.\n\n' +
+      '• **Como limpar com menos risco:** primeiro tire o pó a seco; umedeça levemente uma microfibra limpa (não deixe pingando); teste num canto discreto e espere alguns minutos para conferir cor e textura; passe com toques leves numa área pequena, sem esfregar nem pressionar; em seguida, use outra microfibra seca para absorver a umidade e deixe o carro ventilado. Não encharque, não direcione borrifador para o teto e não use calor forte para acelerar a secagem.\n' +
+      '• **Produto:** se optar por Sintra Pro, a referência local é 1:10, mas confira o rótulo do seu produto e faça o teste antes. Se notar tecido cedendo, bolhas, borda solta ou espuma exposta, pare; não molhe mais nem tente colar por cima. Nesse caso, procure um profissional de tapeçaria automotiva.'
     );
   }
 
   if (/forro de teto|teto/.test(q) && /sintra|limp|dilu|higien|teto/.test(q)) {
     return (
-      'Para limpar o forro, use pouca umidade: aplique a solução no pano, nunca direto no teto, faça movimentos leves e seque logo.\n' +
-      '• **Sintra Pro:** a orientação local é **1:10**; confirme a diluição no rótulo e teste primeiro numa área discreta.\n' +
-      '⚠️ Evite extratora e não encharque: excesso de umidade pode comprometer a cola e fazer o forro ceder. Se já estiver soltando, não molhe.'
+      'Para limpar o forro, o principal cuidado é controlar a umidade: o tecido é colado a uma espuma, e molhar demais pode comprometer a cola e fazê-lo ceder.\n' +
+      '• **Produto e diluição:** para Sintra Pro, a referência local é **1:10**; confirme o rótulo da embalagem, pois a instrução do fabricante deve prevalecer. Não aumente a concentração para tentar remover a mancha sem antes testar.\n' +
+      '• **Passo a passo:** remova o pó a seco; aplique pouca solução numa microfibra (não direto no teto); teste numa área escondida e confira se não altera cor ou textura; trabalhe em pequenas áreas com toques leves, sem esfregar forte; absorva em seguida com pano seco e deixe o veículo ventilado.\n' +
+      '⚠️ Evite extratora, vapor, excesso de produto e calor forte; não encharque o forro. Se estiver cedendo, com bolhas ou bordas soltas, não o molhe nem tente puxar ou colar: interrompa a limpeza e procure um profissional.'
     );
   }
 
