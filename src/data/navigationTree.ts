@@ -1,5 +1,6 @@
 export type WorkspaceViewId =
   // Visão Geral
+  | 'customer-history'
   | 'car-map'
   | 'minha-bancada'
   | 'ai-assistant'
@@ -71,6 +72,7 @@ export const VS_CODE_NAV_TREE: NavFolderNode[] = [
     defaultOpen: true,
     accentColor: 'blue',
     items: [
+      { id: 'customer-history', label: 'Agenda & Histórico', shortHint: 'Clientes' },
       { id: 'car-map', label: 'Carro 3D Interativo', shortHint: '360°' },
       { id: 'minha-bancada', label: 'Minha Bancada', shortHint: 'Favoritos' },
       { id: 'ai-assistant', label: 'Assistente IA de Bancada', shortHint: 'Chat' },

@@ -34,6 +34,7 @@ import {
   Sun,
   MessageSquareShare,
   MapPin,
+  CalendarDays,
 } from 'lucide-react';
 import {
   VS_CODE_NAV_TREE,
@@ -88,6 +89,8 @@ const renderLeafIcon = (viewId: WorkspaceViewId, isActive: boolean) => {
   }
 
   switch (viewId) {
+    case 'customer-history':
+      return <CalendarDays className={cls} />;
     case 'car-map':
       return <Box className={cls} />;
     case 'minha-bancada':

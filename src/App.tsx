@@ -52,6 +52,7 @@ import { ProcedureCard } from './components/ProcedureCard';
 import { ProductPackageImage } from './components/ProductPackageImage';
 import { ProductActionLinks } from './components/ProductActionLinks';
 import { WorkbenchAiChat } from './components/tools/WorkbenchAiChat';
+import { CustomerAppointmentHistory } from './components/tools/CustomerAppointmentHistory';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { AddProductAiModal } from './components/AddProductAiModal';
 import {
@@ -1046,6 +1047,8 @@ export default function App() {
                   </>
                 )}
               </section>
+            ) : activeView === 'customer-history' ? (
+              <CustomerAppointmentHistory />
             ) : activeTopic ? (
               /* 2. STRENGTH-TIERED MULTI-BRAND CATALOG VIEW (Exterior & Rodas / Interior & Estofados) */
               <StrengthTopicCatalogView
