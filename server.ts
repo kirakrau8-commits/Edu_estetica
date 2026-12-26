@@ -521,7 +521,7 @@ async function startServer() {
       ): Promise<{ reply: string; prontuario?: ProntuarioData }> => {
         const thinkingLevel = model === 'gemini-4-hydrogen' ? 'low' : 'minimal';
         const chatTools = useWebSearch
-          ? [{ type: 'google_search' as const }, ...ASSISTANT_TOOLS]
+          ? [{ type: 'google_search' as const }]
           : ASSISTANT_TOOLS;
 
         const interaction1 = await withTimeout(ai.interactions.create({
