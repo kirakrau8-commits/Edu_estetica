@@ -533,7 +533,7 @@ async function startServer() {
             thinking_level: thinkingLevel,
           },
           store: false,
-        }), 18000);
+        }), useWebSearch ? 25000 : 18000);
 
         const functionCalls = (interaction1.steps ?? []).filter(
           (step): step is Extract<typeof step, { type: 'function_call' }> =>
