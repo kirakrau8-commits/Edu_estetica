@@ -68,7 +68,7 @@ export interface StrengthCatalogTopic {
   products: StrengthCatalogProduct[];
 }
 
-export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
+const STRENGTH_CATALOG_TOPICS_ALL: StrengthCatalogTopic[] = [
   // =========================================================================
   // 1. CAIXA DE RODAS
   // =========================================================================
@@ -2060,3 +2060,12 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
     ],
   },
 ];
+
+/** Dados fixos somente Vonixx; produtos de outras marcas entram pelo cadastro manual. */
+export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] =
+  STRENGTH_CATALOG_TOPICS_ALL.map((topic) => ({
+    ...topic,
+    products: topic.products.filter(
+      (product) => product.brand.trim().toLocaleLowerCase('pt-BR') === 'vonixx'
+    ),
+  }));

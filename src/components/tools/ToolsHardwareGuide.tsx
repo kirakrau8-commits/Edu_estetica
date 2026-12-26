@@ -10,6 +10,7 @@ import {
   POLISHING_PADS_GUIDE,
   WET_SANDING_GRITS,
 } from '../../data/newToolsData';
+import { resolveAssetPath } from '../../utils/assetPath';
 
 interface ToolsHardwareGuideProps {
   onClose: () => void;
@@ -149,6 +150,10 @@ export const ToolsHardwareGuide: React.FC<ToolsHardwareGuideProps> = ({
       {/* 0B. Boinas de Polimento */}
       {subTab === 'boinas' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <figure className="md:col-span-2 lg:col-span-3 rounded-xl overflow-hidden border border-zinc-700 bg-[#09090b]">
+            <img src={resolveAssetPath('/imagens/farol/boinas.webp')} alt="Referência visual de boinas de polimento" className="w-full max-h-72 object-contain" loading="lazy" />
+            <figcaption className="px-3 py-2 text-[11px] text-zinc-400">Referência visual das boinas. A cor pode variar conforme a marca; confira sempre o código do fabricante.</figcaption>
+          </figure>
           {POLISHING_PADS_GUIDE.map((pad) => (
             <article
               key={pad.id}
@@ -185,6 +190,10 @@ export const ToolsHardwareGuide: React.FC<ToolsHardwareGuideProps> = ({
       {/* 0C. Lixas d'Água (Grãos 1200–3000) */}
       {subTab === 'lixas' && (
         <div className="space-y-3.5">
+          <figure className="rounded-xl overflow-hidden border border-zinc-700 bg-[#09090b]">
+            <img src={resolveAssetPath('/imagens/farol/lixas-dagua.webp')} alt="Referência visual de lixas d'água" className="w-full max-h-72 object-contain" loading="lazy" />
+            <figcaption className="px-3 py-2 text-[11px] text-zinc-400">Referência visual de lixas d’água. Confirme o grão e a aplicação na embalagem do fabricante.</figcaption>
+          </figure>
           <div className="p-3.5 rounded-xl bg-amber-950/25 border border-amber-500/35 text-xs text-amber-200 flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
             <span>

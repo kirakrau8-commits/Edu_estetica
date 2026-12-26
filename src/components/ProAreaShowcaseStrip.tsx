@@ -15,8 +15,7 @@ interface ProAreaShowcaseStripProps {
 }
 
 /**
- * Embedded right inside each ProcedureCard to surface the 5–6 Brazilian pro-detailer
- * references (5L gallons + social-media favorites) for that exact car area without cluttering the page.
+ * Embedded inside each ProcedureCard to surface Vonixx references for the matching car area.
  */
 export const ProAreaShowcaseStrip: React.FC<ProAreaShowcaseStripProps> = ({
   procedureId,
@@ -43,7 +42,7 @@ export const ProAreaShowcaseStrip: React.FC<ProAreaShowcaseStripProps> = ({
 
   return (
     <section
-      aria-label={`Referências Pro BR em Galões 5L para ${areas.map((a) => a.label).join(' e ')}`}
+      aria-label={`Produtos Vonixx para ${areas.map((a) => a.label).join(' e ')}`}
       className="mt-4 rounded-xl bg-[#0c0c0f] border border-[#27272a] p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -51,14 +50,14 @@ export const ProAreaShowcaseStrip: React.FC<ProAreaShowcaseStripProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <Flame className="w-4 h-4 text-amber-400 shrink-0" />
             <h4 className="text-xs sm:text-sm font-extrabold text-zinc-100">
-              Referências dos Detailers BR (YouTube / Instagram)
+              Catálogo Pro Vonixx
             </h4>
             <span className="text-[11px] font-mono text-emerald-400 tabular-nums">
               · {totalForProcedure} opções ({gallonsCount} galões 5L)
             </span>
           </div>
           <p className="text-xs text-zinc-400 mt-0.5">
-            Vonixx, Protelim, Easytech, Kers, Cadillac, Autoamerica, Finisher e Lincoln com preço no Google e reviews no YouTube.
+            Produtos fixos Vonixx; outras marcas continuam disponíveis para cadastro manual em Produtos e Estoque.
           </p>
         </div>
 
@@ -73,12 +72,12 @@ export const ProAreaShowcaseStrip: React.FC<ProAreaShowcaseStripProps> = ({
           {expanded ? (
             <>
               <ChevronUp className="w-3.5 h-3.5" />
-              <span>Recolher opções Pro BR</span>
+              <span>Recolher produtos Vonixx</span>
             </>
           ) : (
             <>
               <ChevronDown className="w-3.5 h-3.5" />
-              <span>Ver {totalForProcedure} produtos Pro BR (5L)</span>
+              <span>Ver {totalForProcedure} produtos Vonixx</span>
             </>
           )}
         </button>

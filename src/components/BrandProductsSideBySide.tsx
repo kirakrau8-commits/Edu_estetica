@@ -1,7 +1,6 @@
 import React from 'react';
-import { Droplets, Gem } from 'lucide-react';
+import { Droplets } from 'lucide-react';
 import { PhType, SoilLevel, VonixxProduct } from '../data/vonixxDatabase';
-import { getDettagliForProcedure } from '../data/dettagliDatabase';
 import { VonixxBottleMockup } from './VonixxBottleMockup';
 import { ProductActionLinks } from './ProductActionLinks';
 
@@ -34,7 +33,6 @@ export const BrandProductsSideBySide: React.FC<BrandProductsSideBySideProps> = (
   workshopMode = false,
   variant = 'compact',
 }) => {
-  const dettagliProducts = getDettagliForProcedure(procedureId, soil);
   const full = variant === 'full';
 
   const columns = [
@@ -47,19 +45,10 @@ export const BrandProductsSideBySide: React.FC<BrandProductsSideBySideProps> = (
       accentBg: 'bg-blue-600/15',
       dot: 'bg-blue-500',
     },
-    {
-      brand: 'Dettagli',
-      Icon: Gem,
-      products: dettagliProducts,
-      accentText: 'text-amber-200',
-      accentBorder: 'border-amber-400/40',
-      accentBg: 'bg-amber-500/15',
-      dot: 'bg-amber-400',
-    },
   ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 gap-3">
       {columns.map((col) => (
         <div
           key={col.brand}

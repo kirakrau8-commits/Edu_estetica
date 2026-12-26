@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { PackageCheck, Copy, Check, Search, X, Sparkles, Plus, Trash2, ShoppingCart, Wrench } from 'lucide-react';
+import { PackageCheck, Copy, Check, Search, X, Sparkles, Plus, Trash2, ShoppingCart, Wrench, Pencil } from 'lucide-react';
 import { VONIXX_PRODUCTS_CATALOG } from '../../data/vonixxDatabase';
 import { StockStatus } from '../../data/workshopData';
 import { HEADLIGHT_POLISH_PURCHASE_ITEMS } from '../../data/headlightPolishData';
@@ -11,7 +11,6 @@ import {
   ExtendedVonixxCatalogItem,
 } from '../../utils/customProductsLogic';
 import { VonixxBottleMockup } from '../VonixxBottleMockup';
-import { DETTAGLI_PRODUCTS } from '../../data/dettagliDatabase';
 
 interface InventoryShoppingToolProps {
   onClose: () => void;
@@ -22,6 +21,7 @@ interface InventoryShoppingToolProps {
   workshopMode: boolean;
   customProducts?: CustomDetailingProduct[];
   onOpenAddProductModal?: () => void;
+  onEditCustomProduct?: (id: string) => void;
   onDeleteCustomProduct?: (id: string) => void;
 }
 
@@ -36,11 +36,12 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
   workshopMode,
   customProducts = [],
   onOpenAddProductModal,
+  onEditCustomProduct,
   onDeleteCustomProduct,
 }) => {
   const [search, setSearch] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'all' | StockStatus>('all');
-  const [brandFilter, setBrandFilter] = useState<'todas' | 'vonixx' | 'dettagli' | 'outras'>('todas');
+  const [brandFilter, setBrandFilter] = useState<'todas' | 'vonixx' | 'outras'>('todas');
   const [includeHalfInList, setIncludeHalfInList] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
 
@@ -49,7 +50,6 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
     return [
       ...customItems,
       ...VONIXX_PRODUCTS_CATALOG,
-      ...DETTAGLI_PRODUCTS,
       ...HEADLIGHT_POLISH_PURCHASE_ITEMS,
     ];
   }, [customProducts]);
@@ -77,10 +77,9 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
     return allProducts.filter((item) => {
       const status = stockMap[item.id] ?? 'cheio';
       if (statusFilter !== 'all' && status !== statusFilter) return false;
-      const isDettagli = (item.brand ?? '') === 'Dettagli';
-      if (brandFilter === 'dettagli' && !isDettagli) return false;
-      if (brandFilter === 'vonixx' && isDettagli) return false;
-      if (brandFilter === 'outras' && (isDettagli || !item.brand)) return false;
+      const isVonixx = (item.brand ?? '').trim().toLocaleLowerCase('pt-BR') === 'vonixx';
+      if (brandFilter === 'vonixx' && !isVonixx) return false;
+      if (brandFilter === 'outras' && (!item.isCustom || isVonixx)) return false;
       if (!q) return true;
       return (
         normalizeSearchText(item.name).includes(q) ||
@@ -228,8 +227,7 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
             [
               { id: 'todas' as const, label: 'Todas as marcas' },
               { id: 'vonixx' as const, label: `Vonixx (${VONIXX_PRODUCTS_CATALOG.length})` },
-              { id: 'dettagli' as const, label: `Dettagli (${DETTAGLI_PRODUCTS.length})` },
-              { id: 'outras' as const, label: 'Outras marcas' },
+              { id: 'outras' as const, label: 'Outras marcas manuais' },
             ]
           ).map((b) => (
             <button
@@ -239,9 +237,7 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
               aria-pressed={brandFilter === b.id}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap border ${
                 brandFilter === b.id
-                  ? b.id === 'dettagli'
-                    ? 'bg-amber-500 text-zinc-950 border-amber-400'
-                    : 'bg-blue-600 text-white border-blue-500'
+                  ? 'bg-blue-600 text-white border-blue-500'
                   : 'bg-[#09090b] border-[#27272a] text-zinc-300 hover:border-zinc-600'
               }`}
             >
@@ -312,14 +308,17 @@ export const InventoryShoppingTool: React.FC<InventoryShoppingToolProps> = ({
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
+                    {item.isCustom && onEditCustomProduct && (
+                      <button type="button" onClick={() => onEditCustomProduct(item.id)} aria-label={`Editar ${item.name}`} title="Editar produto" className="p-1 rounded-md text-blue-300 hover:bg-blue-950/40 transition-colors cursor-pointer shrink-0">
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                   {!item.isCustom && (
                     <div className="flex flex-wrap items-center gap-1.5 mt-0.5 mb-0.5">
                       <span
                         className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase tracking-wide ${
-                          item.brand === 'Dettagli'
-                            ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
-                            : 'bg-blue-500/15 border-blue-500/40 text-blue-200'
+                          'bg-blue-500/15 border-blue-500/40 text-blue-200'
                         }`}
                       >
                         {item.brand || 'Vonixx'}

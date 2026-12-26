@@ -8,22 +8,21 @@ import {
   Wrench,
   Droplets,
   CheckCircle2,
+  Pencil,
 } from 'lucide-react';
 import { CAR_MAP_ZONES, CarMapZone } from '../../data/workshopData';
 import {
   PROCEDURES_DATABASE,
   SoilLevel,
-  PhType,
 } from '../../data/vonixxDatabase';
-import { VonixxBottleMockup } from '../VonixxBottleMockup';
 import { EquipmentThumbnail } from '../EquipmentThumbnail';
 import { SportsCoupe3D } from './SportsCoupe3D';
-import { BrandCostBenefitSelector } from '../BrandCostBenefitSelector';
-import { ProAreaShowcaseStrip } from '../ProAreaShowcaseStrip';
-import { ProductActionLinks } from '../ProductActionLinks';
 import { BrandTierId } from '../../data/brandComparisonData';
 import { PROCEDURE_TO_TOPIC_VIEW, WorkspaceViewId } from '../../data/navigationTree';
 import { BrandProductsSideBySide } from '../BrandProductsSideBySide';
+import { CustomDetailingProduct } from '../../utils/customProductsLogic';
+import { ProductPackageImage } from '../ProductPackageImage';
+import { getCustomProductsForCarZone } from '../../utils/carMapProductLogic';
 
 interface CarInteractiveMapProps {
   onClose: () => void;
@@ -35,20 +34,9 @@ interface CarInteractiveMapProps {
   workshopMode: boolean;
   selectedBrandTiers: Record<string, BrandTierId>;
   onSelectBrandTier: (procId: string, tier: BrandTierId) => void;
+  customProducts?: CustomDetailingProduct[];
+  onEditCustomProduct?: (id: string) => void;
 }
-
-const getPhColor = (ph: PhType) => {
-  switch (ph) {
-    case 'neutro':
-      return 'text-emerald-400';
-    case 'alcalino':
-      return 'text-blue-400';
-    case 'acido':
-      return 'text-red-400';
-    case 'acabamento':
-      return 'text-zinc-200';
-  }
-};
 
 export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
   onClose,
@@ -58,8 +46,8 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
   onOpenStrengthTopic,
   hideCloseButton = false,
   workshopMode,
-  selectedBrandTiers,
-  onSelectBrandTier,
+  customProducts = [],
+  onEditCustomProduct,
 }) => {
   const [selectedZone, setSelectedZone] = useState<CarMapZone>(CAR_MAP_ZONES[0]);
   const [soilLevel, setSoilLevel] = useState<SoilLevel>(CAR_MAP_ZONES[0].defaultSoilLevel);
@@ -70,6 +58,11 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
   const modeData = soilLevel === 'heavy' ? procedure.heavyMode : procedure.lightMode;
   const isFav = favoriteIds.includes(procedure.id);
   const matchingTopicView = PROCEDURE_TO_TOPIC_VIEW[procedure.id];
+  const productsForZone = getCustomProductsForCarZone(
+    customProducts,
+    selectedZone.id,
+    soilLevel
+  );
 
   const handleSelectZone = (zone: CarMapZone) => {
     setSelectedZone(zone);
@@ -177,14 +170,13 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
               </div>
             </div>
 
-            {/* Recommended Products: Vonixx e Dettagli lado a lado */}
+            {/* Produtos fixos Vonixx e produtos cadastrados manualmente para a área */}
             <div>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300 mb-2.5">
                 <Droplets className="w-4 h-4 text-blue-400" />
                 <span>
                   Produtos para {selectedZone.shortLabel} —{' '}
-                  <span className="text-blue-300">Vonixx</span> e{' '}
-                  <span className="text-amber-200">Dettagli</span>
+                  <span className="text-blue-300">Vonixx</span> e produtos cadastrados por você
                 </span>
               </div>
               <BrandProductsSideBySide
@@ -194,6 +186,25 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
                 workshopMode={workshopMode}
                 variant="compact"
               />
+              {productsForZone.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  <div className="text-xs font-semibold text-zinc-300">Seus produtos cadastrados para esta área</div>
+                  {productsForZone.map((product) => (
+                    <article key={product.id} className="flex items-start gap-3 rounded-lg border border-violet-500/35 bg-violet-950/10 p-2.5">
+                      <ProductPackageImage src={product.imagePath} brand={product.brand} productName={product.name} volume={product.volume} packageType={product.packageType} accentColor={product.bottleStyle.labelAccent} variant="thumb" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <strong className="text-xs text-zinc-100">{product.brand} {product.name}</strong>
+                          {product.soilCondition && <span className="rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] text-violet-200">{product.soilCondition === 'light' ? 'Pouco sujo' : 'Muito sujo'}</span>}
+                        </div>
+                        <div className="text-[11px] text-zinc-300 mt-1">{product.quickAction}</div>
+                        <div className="text-[11px] text-zinc-400 mt-0.5">Onde usar: {product.whereToUse} · Diluição: {product.dilution}</div>
+                      </div>
+                      {onEditCustomProduct && <button type="button" onClick={() => onEditCustomProduct(product.id)} aria-label={`Editar ${product.brand} ${product.name}`} title="Editar produto" className="rounded p-1.5 text-violet-300 hover:bg-violet-500/15"><Pencil className="h-3.5 w-3.5" /></button>}
+                    </article>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Required Equipments (Real Photos) */}
@@ -287,21 +298,6 @@ export const CarInteractiveMap: React.FC<CarInteractiveMapProps> = ({
         </div>
       </div>
 
-      {/* Full-width 3-column Seletor de Marcas / Custo-Benefício synced to clicked car area */}
-      <BrandCostBenefitSelector
-        procedureId={procedure.id}
-        selectedTier={selectedBrandTiers[procedure.id] ?? 'equilibrio'}
-        onSelectTier={onSelectBrandTier}
-        collapsible={false}
-        defaultExpanded
-        workshopMode={workshopMode}
-      />
-
-      {/* Pro BR 5L References synced to clicked 3D car area */}
-      <ProAreaShowcaseStrip
-        procedureId={procedure.id}
-        workshopMode={workshopMode}
-      />
     </div>
   );
 };

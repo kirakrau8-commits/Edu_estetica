@@ -155,11 +155,10 @@ export const ProcedureCard: React.FC<ProcedureCardProps> = ({
           </span>
         </div>
 
-        {/* Section 1: Produtos Vonixx + Dettagli lado a lado */}
+        {/* Section 1: Produtos do catálogo fixo Vonixx */}
         <div className="mb-6">
           <h4 className="text-xs font-bold text-zinc-300 mb-3">
-            Produtos Recomendados — <span className="text-blue-300">Vonixx</span> e{' '}
-            <span className="text-amber-200">Dettagli</span>
+            Produtos Recomendados — <span className="text-blue-300">Vonixx</span>
           </h4>
           <BrandProductsSideBySide
             procedureId={procedure.id}
@@ -169,7 +168,7 @@ export const ProcedureCard: React.FC<ProcedureCardProps> = ({
             variant="full"
           />
 
-          {/* Seletor de Marcas / Custo-Benefício (3 Opções Lado a Lado) */}
+          {/* Opções Vonixx por faixa/custo-benefício */}
           <BrandCostBenefitSelector
             procedureId={procedure.id}
             selectedTier={selectedBrandTier}

@@ -13,23 +13,22 @@ import {
   findNavFolderForView,
 } from './strengthCatalogLogic';
 
-test('VS Code navigation tree has all 5 required folders and resolves valid breadcrumbs', () => {
+test('navigation tree has the current folders and resolves valid breadcrumbs', () => {
   const folderLabels = VS_CODE_NAV_TREE.map((f) => f.label);
   assert.deepEqual(folderLabels, [
     'Visão Geral',
-    'Exterior & Rodas',
-    'Interior & Estofados',
+    'Áreas do Veículo',
     'Técnicas & Segurança',
     'Ferramentas & Controle',
   ]);
 
-  // Verify specific user example: Exterior & Rodas > Vidros > Remoção de Chuva Ácida
+  // Vidros fica dentro da pasta unificada de áreas do veículo.
   const vidrosBreadcrumb = getBreadcrumbPath('topic:vidros', {
     subtopicId: 'chuva-acida',
   });
   assert.deepEqual(
     vidrosBreadcrumb.map((s) => s.label),
-    ['Exterior & Rodas', 'Vidros', 'Remoção de Chuva Ácida']
+    ['Áreas do Veículo', 'Vidros', 'Remoção de Chuva Ácida']
   );
 
   // Verify every single nav item maps back to its parent folder
@@ -42,23 +41,14 @@ test('VS Code navigation tree has all 5 required folders and resolves valid brea
   }
 });
 
-test('Every strength catalog topic has products across all 3 strength levels (fraco, medio, forte)', () => {
+test('Strength catalog contains Vonixx products and groups each product under its actual strength level', () => {
   assert.ok(STRENGTH_CATALOG_TOPICS.length >= 10, 'Expected at least 10 topics');
 
   for (const topic of STRENGTH_CATALOG_TOPICS) {
     const groupedAll = groupProductsByStrength(topic.products);
-    assert.ok(
-      groupedAll.fraco.length >= 1,
-      `Topic "${topic.title}" must have at least 1 Fraco/Seguro product`
-    );
-    assert.ok(
-      groupedAll.medio.length >= 1,
-      `Topic "${topic.title}" must have at least 1 Médio product`
-    );
-    assert.ok(
-      groupedAll.forte.length >= 1,
-      `Topic "${topic.title}" must have at least 1 Forte/Pesado product`
-    );
+    assert.ok(topic.products.length >= 1, `Topic "${topic.title}" should have local products`);
+    assert.ok(topic.products.every((product) => product.brand === 'Vonixx'));
+    assert.equal(groupedAll.fraco.length + groupedAll.medio.length + groupedAll.forte.length, topic.products.length);
 
     // Default subtopic must also have products across all 3 strength levels
     const defaultSubProducts = getTopicProductsForSubtopic(
@@ -66,12 +56,7 @@ test('Every strength catalog topic has products across all 3 strength levels (fr
       topic.defaultSubtopicId
     );
     const groupedDefault = groupProductsByStrength(defaultSubProducts);
-    assert.ok(
-      groupedDefault.fraco.length >= 1 &&
-        groupedDefault.medio.length >= 1 &&
-        groupedDefault.forte.length >= 1,
-      `Topic "${topic.title}" default subtopic "${topic.defaultSubtopicId}" should cover all 3 strength levels`
-    );
+    assert.equal(groupedDefault.fraco.length + groupedDefault.medio.length + groupedDefault.forte.length, defaultSubProducts.length);
   }
 });
 
@@ -94,7 +79,8 @@ test('Chuva Ácida includes V-Cut in Fraco/Seguro and Prizm in Forte/Pesado', ()
 test('All strength catalog local product images exist on disk and are valid image binaries', () => {
   const publicDir = path.resolve(process.cwd(), 'public');
   const allProducts = STRENGTH_CATALOG_TOPICS.flatMap((t) => t.products);
-  assert.ok(allProducts.length >= 70, 'Expected rich multi-brand product coverage');
+  assert.ok(allProducts.length > 0, 'Expected local product photos');
+  assert.ok(allProducts.every((product) => product.brand === 'Vonixx'));
 
   for (const prod of allProducts) {
     assert.ok(
@@ -113,10 +99,11 @@ test('All strength catalog local product images exist on disk and are valid imag
 
 test('Cross-topic search finds products by symptom, brand, or official product name', () => {
   const chuvaResults = searchStrengthCatalog('chuva acida');
-  assert.ok(chuvaResults.length >= 4);
+  assert.ok(chuvaResults.length >= 1);
+  assert.ok(chuvaResults.every((result) => result.product.brand === 'Vonixx'));
 
-  const easytechResults = searchStrengthCatalog('Easytech');
-  assert.ok(easytechResults.length >= 6);
+  const vonixxResults = searchStrengthCatalog('Vonixx');
+  assert.ok(vonixxResults.length >= 1);
 
   const emptyResults = searchStrengthCatalog('   ');
   assert.equal(emptyResults.length, 0);
@@ -128,7 +115,7 @@ test('Lavagem por Baixo / Chassi resolves breadcrumb and has products across all
   });
   assert.deepEqual(
     bc.map((s) => s.label),
-    ['Exterior & Rodas', 'Por Baixo / Chassi', 'Chassi, Suspensão & Cárter']
+    ['Áreas do Veículo', 'Por Baixo / Chassi', 'Chassi, Suspensão & Cárter']
   );
 
   const topic = getStrengthTopicById('chassi-por-baixo');
@@ -136,9 +123,9 @@ test('Lavagem por Baixo / Chassi resolves breadcrumb and has products across all
   const groupedDesengraxe = groupProductsByStrength(
     getTopicProductsForSubtopic(topic, 'chassi-desengraxe')
   );
-  assert.ok(groupedDesengraxe.fraco.length >= 2);
-  assert.ok(groupedDesengraxe.medio.length >= 2);
-  assert.ok(groupedDesengraxe.forte.length >= 3);
+  assert.ok(groupedDesengraxe.fraco.length >= 1);
+  assert.ok(groupedDesengraxe.medio.length >= 1);
+  assert.ok(groupedDesengraxe.forte.length >= 1);
 
   const groupedEscape = groupProductsByStrength(
     getTopicProductsForSubtopic(topic, 'escapamento-protecao')
@@ -147,4 +134,3 @@ test('Lavagem por Baixo / Chassi resolves breadcrumb and has products across all
   assert.ok(groupedEscape.medio.length >= 1);
   assert.ok(groupedEscape.forte.length >= 1);
 });
-

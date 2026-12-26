@@ -2,6 +2,7 @@ import { PhType } from './vonixxDatabase';
 
 export type ProAreaId =
   | 'caixa-de-roda'
+  | 'chassi'
   | 'pneus'
   | 'lataria'
   | 'motor'
@@ -54,16 +55,16 @@ export interface ProDetailerProduct {
 
 export const PRO_BRANDS: ProBrandName[] = [
   'Vonixx',
-  'Protelim',
-  'Easytech',
-  'Kers',
-  'Cadillac',
-  'Autoamerica',
-  'Finisher',
-  'Lincoln',
 ];
 
 export const PRO_CATALOG_AREAS: ProCatalogAreaMeta[] = [
+  {
+    id: 'chassi',
+    label: 'Chassi / Por Baixo',
+    shortLabel: 'Chassi',
+    procedureId: 'chassi-por-baixo',
+    description: 'Produtos cadastrados manualmente para suspensão, cárter e partes inferiores; confira compatibilidade e temperatura no rótulo.',
+  },
   {
     id: 'caixa-de-roda',
     label: 'Caixa de Roda',
@@ -122,7 +123,7 @@ export const PRO_CATALOG_AREAS: ProCatalogAreaMeta[] = [
   },
 ];
 
-export const PRO_DETAILER_CATALOG: ProDetailerProduct[] = [
+const PRO_DETAILER_CATALOG_ALL: ProDetailerProduct[] = [
   // =========================================================================
   // 1. CAIXA DE RODA (5 produtos)
   // =========================================================================
@@ -1043,3 +1044,8 @@ export const PRO_DETAILER_CATALOG: ProDetailerProduct[] = [
     socialReason: 'Parceiro inseparável da extratora no Instagram: gera espuma densa sem encharcar o estofado',
   },
 ];
+
+/** Catálogo fixo inclui somente Vonixx; outras marcas podem ser cadastradas manualmente. */
+export const PRO_DETAILER_CATALOG: ProDetailerProduct[] = PRO_DETAILER_CATALOG_ALL.filter(
+  (product) => product.brand.trim().toLocaleLowerCase('pt-BR') === 'vonixx'
+);

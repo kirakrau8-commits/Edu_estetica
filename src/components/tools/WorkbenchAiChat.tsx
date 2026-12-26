@@ -19,7 +19,6 @@ import {
   Calculator,
 } from 'lucide-react';
 import {
-  buildLocalProductDraft,
   CustomDetailingProduct,
   detectAddProductIntent,
   finalizeCustomProduct,
@@ -67,7 +66,7 @@ export interface ChatMsg {
 }
 
 const STARTER_QUESTIONS = [
-  'Gera um PDF pro cliente Ricardo Almeida, tel (62) 98541-7326, SUV placa RTA-2B41: V-Floc, V-Total e Impact, R$ 380 no Pix',
+  'Gere um PDF de serviço sem dados pessoais; deixe campos não informados como “Não informado”.',
   'Posso misturar V-Mol com Izer?',
   'Qual EPI devo usar com este produto? Vou informar o nome e a diluição.',
   'O que fazer imediatamente se produto automotivo cair nos olhos ou na pele?',
@@ -305,19 +304,13 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
             },
           ]);
         } else {
-          // Seamless local fallback so installed Chrome PWAs (or offline/static installs) STILL add any product!
-          const { draft } = buildLocalProductDraft(addIntent.productQuery);
-          const finalized = finalizeCustomProduct(draft);
-          onAddCustomProduct(finalized);
-
           setMessages((prev) => [
             ...prev,
             {
               id: `local-prod-${Date.now()}`,
               role: 'assistant',
-              text: `Pronto! Salvei **${finalized.brand} ${finalized.name} (${finalized.volume})** em Produtos e Estoque usando a base técnica do app.`,
+              text: `Não salvei **${addIntent.productQuery}**: não consegui confirmar uma ficha técnica confiável agora. O preenchimento automático pode inventar diluição, uso ou marca quando a API falha. Tente novamente mais tarde ou cadastre manualmente conferindo o rótulo e a ficha do fabricante.\n\n${result.data.error ? `Detalhe da API: ${result.data.error}` : 'A API não retornou uma ficha válida.'}`,
               isLocalFallback: true,
-              addedProduct: finalized,
             },
           ]);
         }
@@ -332,11 +325,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
     }
 
     const isPdfRequest = detectProntuarioPdfIntent(trimmed);
-    setLoadingLabel(
-      isPdfRequest
-        ? 'Gerando Prontuário em PDF...'
-        : 'Pesquisando na web e preparando a resposta...'
-    );
+    setLoadingLabel(isPdfRequest ? 'Gerando Prontuário em PDF...' : 'Consultando a base e preparando a resposta...');
     try {
       const result = await postJsonWithPwaRetry<{
         reply?: string;
@@ -347,10 +336,19 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
         {
           message: trimmed,
           history: historyPayload,
+          customProducts: customProducts.slice(0, 80).map((product) => ({
+            brand: product.brand,
+            name: product.name,
+            areaId: product.areaId,
+            dilution: product.dilution,
+            quickAction: product.quickAction,
+            whereToUse: product.whereToUse,
+            role: product.role,
+          })),
         },
         {
           signal: controller.signal,
-            perAttemptTimeoutMs: isPdfRequest ? 22000 : 30000,
+          perAttemptTimeoutMs: 28000,
           maxRetries: isPdfRequest ? 1 : 0,
         }
       );
@@ -442,7 +440,14 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
         ]);
       } else {
         // Offline fallback is conservative: never map an unknown question to an unrelated topic.
-        const localReply = buildSafeLocalReply(trimmed, customProducts);
+        const statusExplanation = result.status === 429
+          ? 'O Google/Gemini recusou a solicitação por limite de uso ou quota (HTTP 429). A chave está configurada, mas o proprietário do projeto precisa verificar quota e limites no Google AI Studio/Cloud.'
+          : result.status === 403
+          ? 'A API recusou a chave ou a permissão (HTTP 403). O proprietário precisa revisar a credencial e as permissões no Google AI Studio/Cloud.'
+          : result.status === 504
+          ? 'A chamada ao Gemini excedeu o tempo limite do servidor (HTTP 504). A busca atual pode estar lenta ou indisponível.'
+          : result.data.error || 'A resposta do servidor não pôde ser validada.';
+        const localReply = `${statusExplanation}\n\n${buildSafeLocalReply(trimmed, customProducts)}`;
         setMessages((prev) => [
           ...prev,
           {
@@ -456,7 +461,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
       }
     } catch (error) {
       if (mountedRef.current && !controller.signal.aborted) {
-        const localReply = buildSafeLocalReply(trimmed, customProducts);
+        const localReply = `Não consegui concluir a consulta ao servidor. Isso não confirma que a internet do seu aparelho esteja offline; o backend Gemini pode estar indisponível ou ter excedido o tempo de resposta.\n\n${buildSafeLocalReply(trimmed, customProducts)}`;
         setMessages((prev) => [
           ...prev,
           {
@@ -545,7 +550,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
                 isDark ? 'text-zinc-400' : 'text-zinc-600'
               }`}
             >
-              Respostas curtas e diretas
+              Respostas completas, com limites e fontes claras
             </div>
           </div>
         </div>

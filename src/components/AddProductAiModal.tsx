@@ -35,6 +35,7 @@ import { ProductPackageImage } from './ProductPackageImage';
 interface AddProductAiModalProps {
   isOpen: boolean;
   initialPrompt?: string;
+  initialProduct?: CustomDetailingProduct;
   onClose: () => void;
   onSaveProduct: (product: CustomDetailingProduct) => void;
 }
@@ -112,6 +113,7 @@ function compressImageFileToDataUrl(file: File): Promise<string> {
 export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
   isOpen,
   initialPrompt = '',
+  initialProduct,
   onClose,
   onSaveProduct,
 }) => {
@@ -129,7 +131,10 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
       setAiError(null);
       setAiFilledNotice(null);
       setFormErrors([]);
-      if (!initialPrompt) {
+      if (initialProduct) {
+        const { id: _id, createdAt: _createdAt, ...productDraft } = initialProduct;
+        setDraft(productDraft);
+      } else if (!initialPrompt) {
         setDraft(createEmptyCustomProductDraft());
       }
     } else if (abortControllerRef.current) {
@@ -137,7 +142,7 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
       abortControllerRef.current = null;
       setAiLoading(false);
     }
-  }, [isOpen, initialPrompt]);
+  }, [isOpen, initialPrompt, initialProduct]);
 
   useEffect(() => {
     return () => {
@@ -208,18 +213,28 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
           );
           return;
         } catch {
-          // fall through to local generator
+          // Só aceitar uma ficha local quando houver correspondência exata no catálogo conhecido.
         }
       }
 
-      // Seamless local fallback so installed Chrome PWAs / offline / static builds still fill the full product sheet!
       const { draft: localDraft, matchedCatalog } = buildLocalProductDraft(query);
-      setDraft(localDraft);
-      setAiFilledNotice(
-        matchedCatalog
-          ? 'Ficha técnica e foto preenchidas pela base do app! Confira e salve.'
-          : 'Ficha técnica preenchida automaticamente pela base do app! Confira e salve ou anexe uma foto.'
-      );
+      if (matchedCatalog) {
+        setDraft(localDraft);
+        setAiFilledNotice(
+          'Dados encontrados no catálogo local do app. Não são uma consulta atual; confira as informações e o rótulo antes de salvar.'
+        );
+        return;
+      }
+
+      if (result.status === 429) {
+        setAiError('A API limitou esta solicitação (HTTP 429). Nenhuma ficha foi confirmada; tente novamente mais tarde ou confira o produto manualmente.');
+      } else if (result.networkError || result.backendUnavailable) {
+        setAiError('Não foi possível acessar a API agora. Nenhuma ficha foi confirmada; preencha os dados manualmente e tente novamente quando a conexão voltar.');
+      } else if (result.data.error) {
+        setAiError(`A API não confirmou uma ficha para esse produto: ${result.data.error}`);
+      } else {
+        setAiError('Não encontrei dados confirmados para esse produto. A ficha não foi preenchida; confira a embalagem ou informe os dados manualmente.');
+      }
     } finally {
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
@@ -285,6 +300,11 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
       return;
     }
     const finalized = finalizeCustomProduct(draft);
+    if (initialProduct) {
+      finalized.id = initialProduct.id;
+      finalized.createdAt = initialProduct.createdAt;
+      finalized.initialStock = initialProduct.initialStock;
+    }
     onSaveProduct(finalized);
     onClose();
   };
@@ -321,7 +341,7 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
                 id="add-product-ai-title"
                 className="text-base sm:text-lg font-extrabold text-white truncate"
               >
-                Novo Produto com IA
+                {initialProduct ? 'Editar Produto' : 'Novo Produto com IA'}
               </h2>
               <p className="text-xs text-zinc-400 truncate">
                 Qualquer produto de qualquer marca (Meguiar&apos;s, 3M, CarPro, Protelim, Easytech, Vonixx, Sandet...)
@@ -572,6 +592,25 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
                 </div>
 
                 <div>
+                  <label htmlFor="custom-prod-soil" className="block text-[11px] font-bold text-zinc-400 mb-1">
+                    Condição de sujeira (opcional)
+                  </label>
+                  <select
+                    id="custom-prod-soil"
+                    value={draft.soilCondition ?? ''}
+                    onChange={(e) => setDraft((prev) => ({
+                      ...prev,
+                      soilCondition: e.target.value === '' ? undefined : e.target.value as 'light' | 'heavy',
+                    }))}
+                    className="w-full px-3 py-2 rounded-lg bg-[#18181b] border border-[#27272a] text-xs sm:text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="">Sem condição específica</option>
+                    <option value="light">Pouco sujo</option>
+                    <option value="heavy">Muito sujo</option>
+                  </select>
+                </div>
+
+                <div>
                   <label
                     htmlFor="custom-prod-dilution"
                     className="block text-[11px] font-bold text-zinc-400 mb-1"
@@ -774,7 +813,7 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs sm:text-sm font-extrabold text-white transition-colors cursor-pointer"
               >
                 <Check className="w-4 h-4" />
-                <span>Salvar em Produtos e Estoque</span>
+                <span>{initialProduct ? 'Salvar alterações' : 'Salvar em Produtos e Estoque'}</span>
               </button>
             </div>
           </form>

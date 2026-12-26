@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Plus,
   Trash2,
+  Pencil,
 } from 'lucide-react';
 import {
   PRO_CATALOG_AREAS,
@@ -37,6 +38,7 @@ interface ProDetailerCatalogToolProps {
   embedded?: boolean;
   customProducts?: CustomDetailingProduct[];
   onOpenAddProductModal?: () => void;
+  onEditCustomProduct?: (id: string) => void;
   onDeleteCustomProduct?: (id: string) => void;
 }
 
@@ -60,6 +62,7 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
   embedded = false,
   customProducts = [],
   onOpenAddProductModal,
+  onEditCustomProduct,
   onDeleteCustomProduct,
 }) => {
   const [selectedArea, setSelectedArea] = useState<ProAreaId | 'todas'>(initialArea);
@@ -121,7 +124,7 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400 mb-1">
               <span className="text-amber-400 font-bold">
-                Catálogo Profissional Brasil · YouTube &amp; Instagram
+                Catálogo de produtos por área
               </span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums font-mono text-zinc-300">
@@ -130,10 +133,10 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
             </div>
             <h2 className="text-lg sm:text-xl font-extrabold text-zinc-100 flex items-center gap-2">
               <Flame className="w-5 h-5 text-amber-400 shrink-0" />
-              <span>Catálogo Pro BR — Galões 5L &amp; Sucessos dos Detailers</span>
+              <span>Catálogo Pro — Vonixx e produtos cadastrados</span>
             </h2>
             <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-3xl">
-              Referências reais usadas por estéticas automotivas em cada área do carro (Vonixx, Protelim, Easytech, Kers, Cadillac, Autoamerica, Finisher, Lincoln e qualquer outra marca que você cadastrar com IA) com fotos, Google Preços e Reviews no YouTube.
+              O catálogo fixo contém produtos Vonixx. Você também pode cadastrar produtos de outras marcas manualmente; confira os dados e as imagens antes de usar.
             </p>
           </div>
 
@@ -166,7 +169,7 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
       {/* 8 Car Area Tabs + Todas */}
       <div className="mb-4">
         <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-2">
-          1. Escolha a Área do Carro (5 a 6 produtos referência por área)
+          1. Escolha a Área do Carro
         </div>
         <div
           role="tablist"
@@ -430,6 +433,11 @@ export const ProDetailerCatalogTool: React.FC<ProDetailerCatalogToolProps> = ({
                       <span className="font-mono text-zinc-300 tabular-nums">
                         {product.avgPriceRange}
                       </span>
+                      {product.isCustom && onEditCustomProduct && (
+                        <button type="button" onClick={() => onEditCustomProduct(product.id)} aria-label={`Editar ${shownBrand} ${product.name}`} title="Editar produto" className="p-1 rounded-md text-blue-300 hover:bg-blue-950/40 transition-colors cursor-pointer">
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       {product.isCustom && onDeleteCustomProduct && (
                         <button
                           type="button"

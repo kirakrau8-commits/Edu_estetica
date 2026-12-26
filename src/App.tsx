@@ -244,6 +244,7 @@ export default function App() {
     getInitialArray<CustomDetailingProduct>(STORAGE_KEYS.CUSTOM_PRODUCTS)
   );
   const [addProductModalOpen, setAddProductModalOpen] = useState<boolean>(false);
+  const [productToEdit, setProductToEdit] = useState<CustomDetailingProduct | undefined>();
 
   // Sync OLED body class for Modo Oficina
   useEffect(() => {
@@ -439,6 +440,23 @@ export default function App() {
       ...prev,
       [product.id]: product.initialStock,
     }));
+  };
+
+  const handleSaveCustomProduct = (product: CustomDetailingProduct) => {
+    setCustomProducts((prev) =>
+      prev.some((item) => item.id === product.id)
+        ? prev.map((item) => item.id === product.id ? product : item)
+        : mergeUniqueCustomProducts(prev, product)
+    );
+    setStockMap((prev) => product.id in prev ? prev : { ...prev, [product.id]: product.initialStock });
+    setProductToEdit(undefined);
+  };
+
+  const handleEditCustomProduct = (productId: string) => {
+    const product = customProducts.find((item) => item.id === productId);
+    if (!product) return;
+    setProductToEdit(product);
+    setAddProductModalOpen(true);
   };
 
   const handleDeleteCustomProduct = (productId: string) => {
@@ -985,8 +1003,9 @@ export default function App() {
                 onChangeGeneralNotes={setGeneralNotes}
                 presentationMode={presentationMode}
                 customProducts={customProducts}
-                onOpenAddProductModal={() => setAddProductModalOpen(true)}
+                onOpenAddProductModal={() => { setProductToEdit(undefined); setAddProductModalOpen(true); }}
                 onAddCustomProduct={handleAddCustomProduct}
+                onEditCustomProduct={handleEditCustomProduct}
                 onDeleteCustomProduct={handleDeleteCustomProduct}
                 onNavigateToInventory={() => handleSelectView('inventory')}
               />
@@ -1162,8 +1181,9 @@ export default function App() {
       {/* Add New Product with AI Modal (accessible from Produtos & Estoque) */}
       <AddProductAiModal
         isOpen={addProductModalOpen}
-        onClose={() => setAddProductModalOpen(false)}
-        onSaveProduct={handleAddCustomProduct}
+        initialProduct={productToEdit}
+        onClose={() => { setAddProductModalOpen(false); setProductToEdit(undefined); }}
+        onSaveProduct={handleSaveCustomProduct}
       />
 
       {/* Non-intrusive PWA Offline Connectivity Indicator */}

@@ -25,7 +25,7 @@ const isValidImageHeader = (buf: Buffer): boolean => {
   return isPng || isJpeg || isWebp;
 };
 
-test('all 8 required car areas exist and each has 4 to 6 real Brazilian pro products', () => {
+test('all catalog areas exist, including a manual chassi area, with Vonixx on the fixed product areas', () => {
   const requiredAreas: ProAreaId[] = [
     'caixa-de-roda',
     'pneus',
@@ -37,25 +37,25 @@ test('all 8 required car areas exist and each has 4 to 6 real Brazilian pro prod
     'extratora',
   ];
 
-  assert.equal(PRO_CATALOG_AREAS.length, 8);
+  assert.equal(PRO_CATALOG_AREAS.length, 9);
+  assert.ok(PRO_CATALOG_AREAS.some((area) => area.id === 'chassi'));
   for (const areaId of requiredAreas) {
     const areaProducts = PRO_DETAILER_CATALOG.filter((p) => p.areaId === areaId);
     assert.ok(
-      areaProducts.length >= 4 && areaProducts.length <= 6,
-      `Area ${areaId} should have 4 to 6 products, found ${areaProducts.length}`
+      areaProducts.length >= 1,
+      `Area ${areaId} should have at least one Vonixx product, found ${areaProducts.length}`
     );
   }
 });
 
-test('all 8 requested professional brands are represented and 5L gallons are prioritized', () => {
-  for (const brand of PRO_BRANDS) {
-    const count = PRO_DETAILER_CATALOG.filter((p) => p.brand === brand).length;
-    assert.ok(count >= 1, `Brand ${brand} has no products in PRO_DETAILER_CATALOG`);
-  }
+test('fixed professional catalog exposes only Vonixx; other brands can come from custom products', () => {
+  assert.deepEqual(PRO_BRANDS, ['Vonixx']);
+  assert.ok(PRO_DETAILER_CATALOG.every((product) => product.brand === 'Vonixx'));
 
   const stats = getProCatalogStats();
-  assert.ok(stats.gallons5LCount >= 20, `Expected at least 20 5L gallons, found ${stats.gallons5LCount}`);
-  assert.ok(stats.socialHitsCount >= 30, `Expected social viral tags on key products`);
+  assert.equal(stats.totalProducts, PRO_DETAILER_CATALOG.length);
+  assert.equal(stats.totalBrands, 1);
+  assert.ok(stats.gallons5LCount <= stats.totalProducts);
 });
 
 test('every product in PRO_DETAILER_CATALOG has a verified local photo with valid image header', () => {
@@ -92,30 +92,29 @@ test('filterProCatalog filters accurately by area, brand, 5L gallons, social hit
     areaId: 'extratora',
     brand: 'Todas',
   });
-  assert.equal(onlyExtratora.length, 6);
+  assert.equal(onlyExtratora.length, 1);
   assert.ok(onlyExtratora.every((p) => p.areaId === 'extratora'));
 
-  const onlyProtelim5L = filterProCatalog(PRO_DETAILER_CATALOG, {
+  const onlyVonixx5L = filterProCatalog(PRO_DETAILER_CATALOG, {
     areaId: 'todas',
-    brand: 'Protelim',
+    brand: 'Vonixx',
     onlyGallons5L: true,
   });
-  assert.ok(onlyProtelim5L.length >= 3);
-  assert.ok(onlyProtelim5L.every((p) => p.brand === 'Protelim' && p.isGallon5L));
+  assert.ok(onlyVonixx5L.length >= 1);
+  assert.ok(onlyVonixx5L.every((p) => p.brand === 'Vonixx' && p.isGallon5L));
 
   const queryChuva = filterProCatalog(PRO_DETAILER_CATALOG, {
     areaId: 'todas',
     brand: 'Todas',
     query: 'chuva ácida',
   });
-  assert.ok(queryChuva.length >= 2);
+  assert.ok(queryChuva.length >= 1);
   assert.ok(queryChuva.some((p) => p.name.includes('Prizm')));
-  assert.ok(queryChuva.some((p) => p.name.includes('SpotFree')));
 });
 
 test('getProProductsForProcedure maps rodagens and vidros cleanly', () => {
   const wheelsAndTires = getProProductsForProcedure('rodas-caixa-chassi');
-  assert.equal(wheelsAndTires.length, 11); // 5 caixa de roda + 6 pneus
+  assert.equal(wheelsAndTires.length, 4); // produtos Vonixx fixos de caixa de roda e pneus
   const glass = getProProductsForProcedure('vidros-chuva-acida');
-  assert.equal(glass.length, 5);
+  assert.equal(glass.length, 2);
 });

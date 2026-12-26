@@ -1,6 +1,7 @@
 import {
   CategoryId,
   PhType,
+  SoilLevel,
   VONIXX_PRODUCTS_CATALOG,
   VonixxCatalogItem,
 } from '../data/vonixxDatabase';
@@ -21,6 +22,7 @@ export interface CustomDetailingProduct {
   isGallon5L: boolean;
   packageType: PackageType;
   areaId: ProAreaId;
+  soilCondition?: SoilLevel;
   relatedCategory: Exclude<CategoryId, 'Todos'>;
   relatedProcedureId: string;
   phType: PhType;
@@ -50,6 +52,11 @@ export const AREA_TO_CATEGORY_MAP: Record<
   ProAreaId,
   { category: Exclude<CategoryId, 'Todos'>; procedureId: string; label: string }
 > = {
+  chassi: {
+    category: 'Rodas & Chassi',
+    procedureId: 'chassi-por-baixo',
+    label: 'Chassi / Por Baixo',
+  },
   'caixa-de-roda': {
     category: 'Rodas & Chassi',
     procedureId: 'rodas-caixa-chassi',
@@ -103,6 +110,7 @@ export const PH_META_MAP: Record<
 };
 
 const VALID_AREAS: ReadonlySet<ProAreaId> = new Set([
+  'chassi',
   'caixa-de-roda',
   'pneus',
   'lataria',
@@ -276,6 +284,9 @@ export function normalizeAiProductPayload(
     isGallon5L,
     packageType,
     areaId,
+    ...(obj.soilCondition === 'light' || obj.soilCondition === 'heavy'
+      ? { soilCondition: obj.soilCondition }
+      : {}),
     relatedCategory: areaMeta.category,
     relatedProcedureId: areaMeta.procedureId,
     phType,

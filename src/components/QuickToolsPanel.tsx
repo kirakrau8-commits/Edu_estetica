@@ -22,6 +22,7 @@ import {
   Flame,
   Plus,
   Trash2,
+  Pencil,
 } from 'lucide-react';
 import {
   DILUTION_RATIOS,
@@ -67,7 +68,6 @@ import {
   customProductToVonixxItem,
   ExtendedVonixxCatalogItem,
 } from '../utils/customProductsLogic';
-import { DETTAGLI_PRODUCTS } from '../data/dettagliDatabase';
 
 type ToolGroup = 'box' | 'diagnostico' | 'guias';
 
@@ -102,6 +102,7 @@ interface QuickToolsPanelProps {
   customProducts?: CustomDetailingProduct[];
   onOpenAddProductModal?: () => void;
   onAddCustomProduct?: (product: CustomDetailingProduct) => void;
+  onEditCustomProduct?: (id: string) => void;
   onDeleteCustomProduct?: (id: string) => void;
   onNavigateToInventory?: () => void;
 }
@@ -180,6 +181,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   customProducts = [],
   onOpenAddProductModal,
   onAddCustomProduct,
+  onEditCustomProduct,
   onDeleteCustomProduct,
   onNavigateToInventory,
 }) => {
@@ -189,7 +191,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   const [catalogMode, setCatalogMode] = useState<'pro-br' | 'products' | 'equipment'>('pro-br');
   const [catalogSearch, setCatalogSearch] = useState<string>('');
   const [catalogPhFilter, setCatalogPhFilter] = useState<PhType | 'all'>('all');
-  const [catalogBrandFilter, setCatalogBrandFilter] = useState<'todas' | 'vonixx' | 'dettagli'>('todas');
+  const [catalogBrandFilter, setCatalogBrandFilter] = useState<'todas' | 'vonixx' | 'outras'>('todas');
   const [equipmentSearch, setEquipmentSearch] = useState<string>('');
   const [equipmentAreaFilter, setEquipmentAreaFilter] = useState<EquipmentArea | 'Todos'>('Todos');
 
@@ -209,7 +211,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
 
   const allVonixxCatalog = useMemo<ExtendedVonixxCatalogItem[]>(() => {
     const customItems = customProducts.map(customProductToVonixxItem);
-    return [...customItems, ...VONIXX_PRODUCTS_CATALOG, ...DETTAGLI_PRODUCTS];
+    return [...customItems, ...VONIXX_PRODUCTS_CATALOG];
   }, [customProducts]);
 
   const lowStockCount = useMemo(
@@ -222,8 +224,8 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
     () => {
       const byBrand = allVonixxCatalog.filter((item) => {
         if (catalogBrandFilter === 'todas') return true;
-        const isDettagli = (item.brand ?? '') === 'Dettagli';
-        return catalogBrandFilter === 'dettagli' ? isDettagli : !isDettagli;
+        const isVonixx = (item.brand ?? '').trim().toLocaleLowerCase('pt-BR') === 'vonixx';
+        return catalogBrandFilter === 'vonixx' ? isVonixx : Boolean(item.isCustom && !isVonixx);
       });
       return filterProductsCatalog(byBrand, {
         query: catalogSearch,
@@ -418,7 +420,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
           })}
           {renderTile({
             tab: 'products',
-            kicker: `${PRO_DETAILER_CATALOG.length} Pro 5L · ${VONIXX_PRODUCTS_CATALOG.length} Vonixx`,
+            kicker: `${PRO_DETAILER_CATALOG.length} itens Pro · ${VONIXX_PRODUCTS_CATALOG.length} Vonixx`,
             title: 'Catálogo Pro & Visual',
             subtitle: 'Galões 5L, fotos e reviews',
             icon: <BookOpen className="w-4 h-4 text-blue-400 shrink-0" />,
@@ -438,9 +440,9 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {renderTile({
             tab: 'pro-catalog',
-            kicker: `${PRO_DETAILER_CATALOG.length} Itens · 8 Marcas`,
+            kicker: `${PRO_DETAILER_CATALOG.length} itens Vonixx`,
             title: 'Catálogo Pro BR (5L)',
-            subtitle: 'Sucesso no YouTube & Insta',
+            subtitle: 'Produtos por área do carro',
             icon: <Flame className="w-4 h-4 text-amber-400 shrink-0" />,
             accent: 'amber',
           })}
@@ -509,6 +511,8 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
               workshopMode={workshopMode}
               selectedBrandTiers={selectedBrandTiers}
               onSelectBrandTier={onSelectBrandTier}
+              customProducts={customProducts}
+              onEditCustomProduct={onEditCustomProduct}
             />
           )}
 
@@ -606,6 +610,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
               customProducts={customProducts}
               onOpenAddProductModal={onOpenAddProductModal}
               onDeleteCustomProduct={onDeleteCustomProduct}
+              onEditCustomProduct={onEditCustomProduct}
             />
           )}
 
@@ -633,6 +638,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
               customProducts={customProducts}
               onOpenAddProductModal={onOpenAddProductModal}
               onDeleteCustomProduct={onDeleteCustomProduct}
+              onEditCustomProduct={onEditCustomProduct}
             />
           )}
 
@@ -646,7 +652,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                     Guia Visual — Catálogo Pro BR (5L), Linha Vonixx &amp; Equipamentos
                   </h2>
                   <p className="text-sm text-zinc-400 mt-0.5">
-                    Consulte rapidamente os produtos mais usados por detailers no Brasil em galões 5L, toda a linha Vonixx e equipamentos com fotos reais.
+                    Consulte produtos Vonixx organizados por área, produtos cadastrados manualmente e equipamentos.
                   </p>
                 </div>
 
@@ -727,6 +733,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                   customProducts={customProducts}
                   onOpenAddProductModal={onOpenAddProductModal}
                   onDeleteCustomProduct={onDeleteCustomProduct}
+                  onEditCustomProduct={onEditCustomProduct}
                 />
               ) : catalogMode === 'products' ? (
                 <>
@@ -759,9 +766,9 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                     <div className="flex flex-wrap items-center gap-1.5">
                       {(
                         [
-                          { id: 'todas' as const, label: `Todas as marcas (${allVonixxCatalog.length})` },
+                          { id: 'todas' as const, label: `Todas (Vonixx + manuais)` },
                           { id: 'vonixx' as const, label: `Vonixx (${VONIXX_PRODUCTS_CATALOG.length})` },
-                          { id: 'dettagli' as const, label: `Dettagli (${DETTAGLI_PRODUCTS.length})` },
+                          { id: 'outras' as const, label: `Outras marcas manuais (${customProducts.filter((product) => product.brand.trim().toLocaleLowerCase('pt-BR') !== 'vonixx').length})` },
                         ]
                       ).map((b) => (
                         <button
@@ -771,7 +778,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                           aria-pressed={catalogBrandFilter === b.id}
                           className={`px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
                             catalogBrandFilter === b.id
-                              ? b.id === 'dettagli'
+                              ? b.id === 'outras'
                                 ? 'bg-amber-500 text-zinc-950 border-amber-400'
                                 : b.id === 'vonixx'
                                 ? 'bg-blue-600 text-white border-blue-500'
@@ -844,6 +851,11 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                                 <h3 className="text-sm font-extrabold text-zinc-100 leading-snug">
                                   {item.name}
                                 </h3>
+                                {item.isCustom && onEditCustomProduct && (
+                                  <button type="button" onClick={() => onEditCustomProduct(item.id)} aria-label={`Editar ${item.name}`} title="Editar produto" className="p-1 rounded-md text-blue-300 hover:bg-blue-950/40 transition-colors cursor-pointer shrink-0">
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
                                 {item.isCustom && onDeleteCustomProduct && (
                                   <button
                                     type="button"
@@ -860,9 +872,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                                 <div className="flex flex-wrap items-center gap-1.5 mt-1">
                                   <span
                                     className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase tracking-wide ${
-                                      item.brand === 'Dettagli'
-                                        ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
-                                        : 'bg-blue-500/15 border-blue-500/40 text-blue-200'
+                                      'bg-blue-500/15 border-blue-500/40 text-blue-200'
                                     }`}
                                   >
                                     {item.brand || 'Vonixx'}

@@ -98,22 +98,22 @@ export const BrandCostBenefitSelector: React.FC<BrandCostBenefitSelectorProps> =
     }
   }, [procedureId, searchQuery]);
 
-  useEffect(() => {
-    setSelectedAlternative(null);
-  }, [activeSubId, procedureId]);
-
   if (!comparison) return null;
 
   const activeSub =
     comparison.subComparisons.find((sub) => sub.subId === activeSubId) ??
     comparison.subComparisons[0];
 
+  const vonixxOptions = activeSub.options.filter(
+    (option) => option.brand.trim().toLocaleLowerCase('pt-BR') === 'vonixx'
+  );
+  if (vonixxOptions.length === 0) return null;
   const activeOption: BrandTierOption =
-    activeSub.options.find((opt) => opt.tier === selectedTier) ?? activeSub.options[1];
+    vonixxOptions.find((option) => option.tier === selectedTier) ?? vonixxOptions[0];
 
   return (
     <section
-      aria-label={`Seletor de Marcas e Custo-Benefício para ${comparison.areaTitle}`}
+      aria-label={`Opções Vonixx por custo-benefício para ${comparison.areaTitle}`}
       className="mt-5 rounded-xl bg-[#0c0c0f] border border-[#27272a] p-4 sm:p-5"
     >
       {/* Header Row */}
@@ -122,10 +122,10 @@ export const BrandCostBenefitSelector: React.FC<BrandCostBenefitSelectorProps> =
           <div className="flex flex-wrap items-center gap-2">
             <Scale className="w-4 h-4 text-blue-400 shrink-0" />
             <h4 className="text-xs sm:text-sm font-extrabold text-zinc-100 tracking-tight">
-              Seletor de Marcas / Custo-Benefício
+              Seletor Vonixx por Custo-Benefício
             </h4>
             <span className="text-[11px] font-mono text-zinc-400">
-              · 3 opções lado a lado
+              · somente opções Vonixx
             </span>
           </div>
           <p className="text-xs text-zinc-400 mt-1">
@@ -188,7 +188,7 @@ export const BrandCostBenefitSelector: React.FC<BrandCostBenefitSelectorProps> =
               ) : (
                 <>
                   <ChevronDown className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Comparar 3 opções</span>
+                  <span>Ver recomendação</span>
                 </>
               )}
             </button>
@@ -200,10 +200,10 @@ export const BrandCostBenefitSelector: React.FC<BrandCostBenefitSelectorProps> =
       {expanded && (
         <div
           data-testid={`brand-selector-grid-${procedureId}`}
-          className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4"
+          className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4"
         >
-          {activeSub.options.map((opt) => {
-            const isSelected = selectedTier === opt.tier;
+          {vonixxOptions.map((opt) => {
+            const isSelected = activeOption.tier === opt.tier;
             const style = getTierStyles(opt.tier, isSelected);
             const TierIcon = style.Icon;
             const tierAccent =
@@ -285,7 +285,7 @@ export const BrandCostBenefitSelector: React.FC<BrandCostBenefitSelectorProps> =
                     </div>
                   </div>
 
-                  {opt.alternative && (
+                  {false && opt.alternative && (
                     <div className={`mt-3 rounded-lg border p-2.5 transition-colors ${
                       selectedAlternative === opt.alternative.brand
                         ? 'border-emerald-500/70 bg-emerald-950/20'
