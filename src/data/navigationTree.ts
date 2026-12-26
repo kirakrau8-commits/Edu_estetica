@@ -6,7 +6,7 @@ export type WorkspaceViewId =
   | 'ai-assistant'
   | 'all-procedures'
   | 'products'
-  // Exterior & Rodas (Catálogo por Assunto & Força)
+  // Áreas do veículo (Exterior, Rodas e Interior)
   | 'topic:caixa-de-roda'
   | 'topic:pneus'
   | 'topic:lataria'
@@ -14,27 +14,20 @@ export type WorkspaceViewId =
   | 'topic:chassi-por-baixo'
   | 'topic:vidros'
   | 'topic:protecao'
-  // Interior & Estofados (Catálogo por Assunto & Força)
+  // Interior e estofados
   | 'topic:plasticos-internos'
   | 'topic:couro'
   | 'topic:extratora'
   | 'topic:teto'
   | 'topic:ar-condicionado'
-  // Técnicas & Segurança
+  // Técnicas
   | 'pro-techniques'
-  | 'surface-matrix'
-  | 'safety-timer'
-  | 'epi-safety'
   // Ferramentas & Controle
   | 'guided-flow'
-  | 'product-comparator'
-  | 'inspection-light'
   | 'post-service-emergency'
   | 'wash-order'
-  | 'stain-finder'
   | 'inventory'
   | 'calculator'
-  | 'damage-inspection'
   | 'combo-simulator'
   | 'protection-selector'
   | 'tools-guide'
@@ -46,7 +39,6 @@ export type WorkspaceViewId =
 export type NavFolderId =
   | 'visao-geral'
   | 'exterior-rodas'
-  | 'interior-estofados'
   | 'tecnicas-seguranca'
   | 'ferramentas-controle';
 
@@ -82,7 +74,7 @@ export const VS_CODE_NAV_TREE: NavFolderNode[] = [
   },
   {
     id: 'exterior-rodas',
-    label: 'Exterior & Rodas',
+    label: 'Áreas do Veículo',
     defaultOpen: true,
     accentColor: 'amber',
     items: [
@@ -93,14 +85,6 @@ export const VS_CODE_NAV_TREE: NavFolderNode[] = [
       { id: 'topic:chassi-por-baixo', label: 'Por Baixo / Chassi', topicId: 'chassi-por-baixo' },
       { id: 'topic:vidros', label: 'Vidros', topicId: 'vidros' },
       { id: 'topic:protecao', label: 'Proteção & Brilho', topicId: 'protecao' },
-    ],
-  },
-  {
-    id: 'interior-estofados',
-    label: 'Interior & Estofados',
-    defaultOpen: true,
-    accentColor: 'emerald',
-    items: [
       { id: 'topic:plasticos-internos', label: 'Plásticos', topicId: 'plasticos-internos' },
       { id: 'topic:couro', label: 'Couro', topicId: 'couro' },
       { id: 'topic:extratora', label: 'Bancos / Extratora', topicId: 'extratora' },
@@ -115,9 +99,6 @@ export const VS_CODE_NAV_TREE: NavFolderNode[] = [
     accentColor: 'rose',
     items: [
       { id: 'pro-techniques', label: 'Macetes de Bancada' },
-      { id: 'surface-matrix', label: 'Pode / Não Pode & Ciladas' },
-      { id: 'safety-timer', label: 'Alertas & Cronômetro' },
-      { id: 'epi-safety', label: 'EPIs & 1º Socorros' },
     ],
   },
   {
@@ -127,14 +108,10 @@ export const VS_CODE_NAV_TREE: NavFolderNode[] = [
     accentColor: 'violet',
     items: [
       { id: 'guided-flow', label: 'Passo a Passo Guiado', shortHint: 'Timer' },
-      { id: 'product-comparator', label: 'Comparador X vs Y', shortHint: '2–3' },
-      { id: 'inspection-light', label: 'Luz de Inspeção', shortHint: '6500K' },
       { id: 'post-service-emergency', label: 'Pós-Serviço (WhatsApp) & SOS' },
       { id: 'wash-order', label: 'Checklist de Lavagem' },
-      { id: 'stain-finder', label: 'Diagnóstico de Manchas' },
       { id: 'inventory', label: 'Estoque & Compras' },
       { id: 'calculator', label: 'Calculadora de Diluição' },
-      { id: 'damage-inspection', label: 'Mapa de Avarias' },
       { id: 'combo-simulator', label: 'Simulador de Combos' },
       { id: 'protection-selector', label: 'Seletor de Proteção' },
       { id: 'tools-guide', label: 'Equipamentos, Boinas & Lixas' },
@@ -146,7 +123,7 @@ export const VS_CODE_NAV_TREE: NavFolderNode[] = [
   },
 ];
 
-/** Map from Procedure ID (used in 3D car map & Stain Finder) to its Strength Topic view */
+/** Map from Procedure ID in the 3D car map to its Strength Topic view */
 export const PROCEDURE_TO_TOPIC_VIEW: Record<string, WorkspaceViewId> = {
   'rodas-caixa-chassi': 'topic:caixa-de-roda',
   'lataria-lavagem': 'topic:lataria',
@@ -157,5 +134,4 @@ export const PROCEDURE_TO_TOPIC_VIEW: Record<string, WorkspaceViewId> = {
   'interior-plasticos-ar': 'topic:plasticos-internos',
   'bancos-de-couro': 'topic:couro',
   'vapor-e-extratora': 'topic:extratora',
-  'sos-manchas-problemas': 'stain-finder',
 };

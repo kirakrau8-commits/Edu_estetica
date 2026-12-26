@@ -3,9 +3,6 @@ import {
   Star,
   RotateCcw,
   ArrowLeft,
-  Timer,
-  Pause,
-  Play,
   ArrowRight,
   Search,
 } from 'lucide-react';
@@ -17,11 +14,7 @@ import {
   WASH_ORDER_STEPS,
   SoilLevel,
 } from './data/vonixxDatabase';
-import {
-  CHEMICAL_TIMER_PRESETS,
-  ChemicalTimerPreset,
-  StockStatus,
-} from './data/workshopData';
+import { StockStatus } from './data/workshopData';
 import { BrandTierId } from './data/brandComparisonData';
 import {
   VS_CODE_NAV_TREE,
@@ -34,7 +27,6 @@ import {
   detectRecommendedSoilLevelForQuery,
   calculateWashProgress,
 } from './utils/detailingLogic';
-import { formatTimerSeconds } from './utils/workshopLogic';
 import {
   BreadcrumbSegment,
   extractTopicIdFromView,
@@ -136,7 +128,6 @@ const getInitialOpenFolders = (): Record<NavFolderId, boolean> => {
   const map: Record<NavFolderId, boolean> = {
     'visao-geral': true,
     'exterior-rodas': true,
-    'interior-estofados': true,
     'tecnicas-seguranca': false,
     'ferramentas-controle': false,
   };
@@ -145,31 +136,6 @@ const getInitialOpenFolders = (): Record<NavFolderId, boolean> => {
   }
   return map;
 };
-
-function playTimerBeep(frequency: number, durationMs: number) {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = frequency;
-    gain.gain.value = 0.08;
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    setTimeout(() => {
-      osc.stop();
-      ctx.close().catch(() => undefined);
-    }, durationMs);
-  } catch {
-    // ignore audio block
-  }
-}
 
 const getInitialRecord = (key: string): Record<string, string> => {
   try {
@@ -189,23 +155,16 @@ const TOOL_VIEW_IDS: ReadonlySet<string> = new Set<Exclude<ActiveToolTab, null>>
   'minha-bancada',
   'ai-assistant',
   'guided-flow',
-  'product-comparator',
-  'inspection-light',
   'post-service-emergency',
-  'damage-inspection',
   'wash-order',
-  'safety-timer',
   'calculator',
   'pro-techniques',
-  'stain-finder',
   'combo-simulator',
   'protection-selector',
-  'surface-matrix',
   'products',
   'pro-catalog',
   'inventory',
   'tools-guide',
-  'epi-safety',
   'glossary',
   'quiz',
   'real-gallery',
@@ -248,16 +207,6 @@ export default function App() {
     getInitialRecord(STORAGE_KEYS.INVENTORY_PURCHASES) as unknown as Record<string, boolean>
   );
 
-  // Live chemical timer state (shared across views)
-  const [activeTimerPreset, setActiveTimerPreset] = useState<ChemicalTimerPreset>(
-    CHEMICAL_TIMER_PRESETS[0]
-  );
-  const [timerRemaining, setTimerRemaining] = useState<number>(
-    CHEMICAL_TIMER_PRESETS[0].seconds
-  );
-  const [timerRunning, setTimerRunning] = useState<boolean>(false);
-  const [timerSoundEnabled, setTimerSoundEnabled] = useState<boolean>(true);
-
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() =>
     getInitialArray<string>(STORAGE_KEYS.FAVORITES)
   );
@@ -282,7 +231,6 @@ export default function App() {
     }
   });
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [compareKeys, setCompareKeys] = useState<string[]>([]);
   const [completedWashSteps, setCompletedWashSteps] = useState<number[]>(() =>
     getInitialArray<number>(STORAGE_KEYS.WASH_STEPS)
   );
@@ -430,63 +378,6 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, [isFullscreen]);
 
-  // Chemical Countdown Timer Interval
-  useEffect(() => {
-    if (!timerRunning) return;
-    const id = window.setInterval(() => {
-      setTimerRemaining((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          if (timerSoundEnabled) {
-            playTimerBeep(880, 320);
-          }
-          return 0;
-        }
-        const next = prev - 1;
-        if (next <= 5 && timerSoundEnabled) {
-          playTimerBeep(580, 90);
-        }
-        return next;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [timerRunning, timerSoundEnabled]);
-
-  const handleSelectTimerPreset = (preset: ChemicalTimerPreset) => {
-    setTimerRunning(false);
-    setActiveTimerPreset(preset);
-    setTimerRemaining(preset.seconds);
-  };
-
-  const handleQuickStartSeconds = (seconds: number, label: string) => {
-    const quickPreset: ChemicalTimerPreset = {
-      id: `quick-${seconds}`,
-      productName: label,
-      seconds,
-      phLabel: '⚡ Disparo Rápido',
-      riskLevel: seconds <= 40 ? 'critical' : 'high',
-      instruction:
-        'Cronômetro rápido de bancada ativo. Enxágue a superfície imediatamente antes do alerta sonoro zerar.',
-    };
-    setActiveTimerPreset(quickPreset);
-    setTimerRemaining(seconds);
-    setTimerRunning(true);
-  };
-
-  const handleToggleTimerRun = () => {
-    if (timerRemaining === 0) {
-      setTimerRemaining(activeTimerPreset.seconds);
-      setTimerRunning(true);
-      return;
-    }
-    setTimerRunning((prev) => !prev);
-  };
-
-  const handleResetTimer = () => {
-    setTimerRunning(false);
-    setTimerRemaining(activeTimerPreset.seconds);
-  };
-
   const handleToggleFavoriteProduct = (productKey: string) => {
     setFavoriteProductKeys((prev) =>
       prev.includes(productKey)
@@ -500,15 +391,6 @@ export default function App() {
       ...prev,
       [key]: note,
     }));
-  };
-
-  const handleAddToCompare = (productKey: string) => {
-    setCompareKeys((prev) => {
-      if (prev.includes(productKey)) return prev;
-      if (prev.length >= 3) return [prev[1], prev[2], productKey];
-      return [...prev, productKey];
-    });
-    handleSelectView('product-comparator');
   };
 
   const handleToggleFullscreen = () => {
@@ -811,8 +693,6 @@ export default function App() {
           onToggleWorkshopMode={() => setWorkshopMode((prev) => !prev)}
           washProgressText={`${washProgress.completedCount}/${washProgress.totalSteps}`}
           lowStockCount={lowStockCount}
-          timerRunning={timerRunning}
-          timerDisplay={formatTimerSeconds(timerRemaining)}
           savedWorkbenchCount={favoriteProductKeys.length + favoriteIds.length}
         />
 
@@ -1074,11 +954,9 @@ export default function App() {
                 personalNotes={personalNotes}
                 onChangePersonalNote={handleChangePersonalNote}
                 presentationMode={presentationMode}
-                compareKeys={compareKeys}
-                onAddToCompare={handleAddToCompare}
               />
             ) : activeToolForPanel !== null ? (
-              /* 3. ALL INTERACTIVE TOOLS (3D Car Map, Minha Bancada, Chat IA, Comparator, Guided Flow, Light, WhatsApp, Checklist, Timer, etc.) */
+              /* 3. ALL INTERACTIVE TOOLS (3D Car Map, Minha Bancada, Chat IA, Guided Flow, WhatsApp, Checklist, etc.) */
               <QuickToolsPanel
                 activeTool={activeToolForPanel}
                 onSelectTool={handleQuickToolSwitch}
@@ -1095,15 +973,6 @@ export default function App() {
                 onChangeStock={handleChangeStock}
                 purchaseMap={purchaseMap}
                 onTogglePurchase={handleTogglePurchase}
-                activeTimerPreset={activeTimerPreset}
-                timerRemaining={timerRemaining}
-                timerRunning={timerRunning}
-                timerSoundEnabled={timerSoundEnabled}
-                onSelectTimerPreset={handleSelectTimerPreset}
-                onQuickStartSeconds={handleQuickStartSeconds}
-                onToggleTimerRun={handleToggleTimerRun}
-                onResetTimer={handleResetTimer}
-                onToggleTimerSound={() => setTimerSoundEnabled((prev) => !prev)}
                 selectedBrandTiers={selectedBrandTiers}
                 onSelectBrandTier={handleSelectBrandTier}
                 hideHubGrid
@@ -1115,9 +984,6 @@ export default function App() {
                 generalNotes={generalNotes}
                 onChangeGeneralNotes={setGeneralNotes}
                 presentationMode={presentationMode}
-                compareKeys={compareKeys}
-                onChangeCompareKeys={setCompareKeys}
-                onAddToCompare={handleAddToCompare}
                 customProducts={customProducts}
                 onOpenAddProductModal={() => setAddProductModalOpen(true)}
                 onAddCustomProduct={handleAddCustomProduct}
@@ -1281,54 +1147,6 @@ export default function App() {
           </div>
         </main>
       </div>
-
-      {/* Compact Floating Mini-Timer (visible ONLY while chemical timer is actively running & SafetyTimer view is not open) */}
-      {(timerRunning || timerRemaining === 0) && activeView !== 'safety-timer' && (
-        <div
-          role="status"
-          className={`fixed top-16 right-4 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl border shadow-2xl ${
-            timerRemaining === 0
-              ? 'bg-red-700 border-red-400 text-white'
-              : timerRemaining <= 10
-              ? 'bg-amber-600 border-amber-300 text-zinc-950'
-              : 'bg-[#18181b] border-blue-500 text-zinc-100'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => handleSelectView('safety-timer')}
-            className="flex items-center gap-2 text-xs font-bold cursor-pointer"
-          >
-            <Timer className="w-4 h-4 shrink-0" />
-            <span className="truncate max-w-[140px]">
-              {activeTimerPreset.productName}
-            </span>
-            <span className="font-mono text-sm font-extrabold tabular-nums">
-              {formatTimerSeconds(timerRemaining)}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={handleToggleTimerRun}
-            aria-label={timerRunning ? 'Pausar cronômetro' : 'Continuar cronômetro'}
-            className="p-1.5 rounded-lg bg-black/25 hover:bg-black/40 cursor-pointer"
-          >
-            {timerRunning ? (
-              <Pause className="w-3.5 h-3.5" />
-            ) : (
-              <Play className="w-3.5 h-3.5" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={handleResetTimer}
-            aria-label="Zerar cronômetro"
-            className="p-1.5 rounded-lg bg-black/25 hover:bg-black/40 cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
 
       {/* Floating Quick Workbench AI Chat (Item 18 — hidden when already on full AI Chat page) */}
       {activeView !== 'ai-assistant' && (

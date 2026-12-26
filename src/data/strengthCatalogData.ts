@@ -74,7 +74,7 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
   // =========================================================================
   {
     id: 'caixa-de-roda',
-    folderLabel: 'Exterior & Rodas',
+    folderLabel: 'Áreas do Veículo',
     title: 'Caixa de Rodas',
     subtitle:
       'Compare desengraxantes, flotadores e desincrustantes para barro pesado, graxa de suspensão e acabamento plástico das caixas de roda.',
@@ -279,7 +279,7 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
   // =========================================================================
   {
     id: 'pneus',
-    folderLabel: 'Exterior & Rodas',
+    folderLabel: 'Áreas do Veículo',
     title: 'Pneus',
     subtitle:
       'Todos os produtos para tirar o aspecto marrom (encardido) da borracha e selar com acabamento acetinado ou brilho intenso.',
@@ -469,7 +469,7 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
   // =========================================================================
   {
     id: 'lataria',
-    folderLabel: 'Exterior & Rodas',
+    folderLabel: 'Áreas do Veículo',
     title: 'Lataria',
     subtitle:
       'Shampoos neutros seguros para carros vitrificados até desengraxantes de pré-lavagem pesada e remoção de piche.',
@@ -687,7 +687,7 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
   // =========================================================================
   {
     id: 'motor',
-    folderLabel: 'Exterior & Rodas',
+    folderLabel: 'Áreas do Veículo',
     title: 'Motor',
     subtitle:
       'Desengraxantes seguros para cofre de motor com eletrônica sensível até força máxima para crostas de óleo vazado.',
@@ -853,7 +853,7 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
   // =========================================================================
   {
     id: 'chassi-por-baixo',
-    folderLabel: 'Exterior & Rodas',
+    folderLabel: 'Áreas do Veículo',
     title: 'Por Baixo / Chassi & Escapamento',
     subtitle:
       'Produtos para jogar por baixo do carro (chassi, longarinas, cárter, suspensão e escapamento frio) com opções do seguro até desincrustação pesada.',
@@ -1084,7 +1084,7 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
   // =========================================================================
   {
     id: 'vidros',
-    folderLabel: 'Exterior & Rodas',
+    folderLabel: 'Áreas do Veículo',
     title: 'Vidros',
     subtitle:
       'Compare desde soluções 100% seguras sem ácido (como o V-Cut) até removedores ácidos profissionais de chuva ácida calcificada.',
@@ -1250,7 +1250,7 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
   // =========================================================================
   {
     id: 'protecao',
-    folderLabel: 'Exterior & Rodas',
+    folderLabel: 'Áreas do Veículo',
     title: 'Proteção & Brilho',
     subtitle:
       'Desde ceras rápidas de manutenção até selantes com SiO2 e vitrificadores cerâmicos de longa duração.',
@@ -1388,7 +1388,7 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
   // =========================================================================
   {
     id: 'plasticos-internos',
-    folderLabel: 'Interior & Estofados',
+    folderLabel: 'Áreas do Veículo',
     title: 'Plásticos Internos',
     subtitle:
       'Limpadores bactericidas suaves para painéis modernos até APCs fortes para soleiras, pedais e plásticos muito encardidos.',
@@ -1554,7 +1554,7 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
   // =========================================================================
   {
     id: 'couro',
-    folderLabel: 'Interior & Estofados',
+    folderLabel: 'Áreas do Veículo',
     title: 'Couro',
     subtitle:
       'Produtos dedicados para remover gordura corporal e devolver o aspecto fosco original sem ressecar ou trincar o couro.',
@@ -1720,7 +1720,7 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
   // =========================================================================
   {
     id: 'extratora',
-    folderLabel: 'Interior & Estofados',
+    folderLabel: 'Áreas do Veículo',
     title: 'Bancos / Extratora',
     subtitle:
       'Limpadores de baixa espuma próprios para extratora, flotadores de bancos e removedores de manchas orgânicas e mofo.',
@@ -1873,7 +1873,7 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
   // =========================================================================
   {
     id: 'teto',
-    folderLabel: 'Interior & Estofados',
+    folderLabel: 'Áreas do Veículo',
     title: 'Teto',
     subtitle:
       'Regra de ouro: NUNCA use extratora ou encharque o forro do teto para não descolar! Trabalhe sempre com espuma controlada e microfibra.',
@@ -1969,7 +1969,7 @@ export const STRENGTH_CATALOG_TOPICS: StrengthCatalogTopic[] = [
   // =========================================================================
   {
     id: 'ar-condicionado',
-    folderLabel: 'Interior & Estofados',
+    folderLabel: 'Áreas do Veículo',
     title: 'Ar-Condicionado',
     subtitle:
       'Higienizadores de cabine, bactericidas de dutos e neutralizadores fortes para eliminar cheiro de mofo e cigarro.',

@@ -69,6 +69,10 @@ export interface ChatMsg {
 const STARTER_QUESTIONS = [
   'Gera um PDF pro cliente Ricardo Almeida, tel (62) 98541-7326, SUV placa RTA-2B41: V-Floc, V-Total e Impact, R$ 380 no Pix',
   'Posso misturar V-Mol com Izer?',
+  'Qual EPI devo usar com este produto? Vou informar o nome e a diluição.',
+  'O que fazer imediatamente se produto automotivo cair nos olhos ou na pele?',
+  'Este produto pode ser usado nesta superfície? Diga o produto e o material do carro.',
+  'Quanto tempo este produto pode agir nesta peça antes do enxágue?',
   'Como tirar chuva ácida de retrovisor?',
   'Diluição do Sintra Pro para teto?',
   "Adiciona Meguiar's Gold Class 473ml",

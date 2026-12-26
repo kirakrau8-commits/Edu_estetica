@@ -5,7 +5,6 @@ import {
   Filter,
   ArrowUpRight,
   Star,
-  Scale,
   NotebookPen,
 } from 'lucide-react';
 import {
@@ -43,8 +42,6 @@ interface StrengthTopicCatalogViewProps {
   personalNotes?: Record<string, string>;
   onChangePersonalNote?: (key: string, note: string) => void;
   presentationMode?: boolean;
-  compareKeys?: string[];
-  onAddToCompare?: (productKey: string) => void;
 }
 
 type StrengthFilterMode = 'all-columns' | StrengthLevel;
@@ -94,8 +91,6 @@ export const StrengthTopicCatalogView: React.FC<StrengthTopicCatalogViewProps> =
   personalNotes = {},
   onChangePersonalNote,
   presentationMode = false,
-  compareKeys = [],
-  onAddToCompare,
 }) => {
   const [sectionTab, setSectionTab] = useState<'catalog' | 'protocol'>('catalog');
   const [strengthFilter, setStrengthFilter] = useState<StrengthFilterMode>('all-columns');
@@ -143,7 +138,6 @@ export const StrengthTopicCatalogView: React.FC<StrengthTopicCatalogViewProps> =
     const style = getStrengthHeaderStyle(product.strength);
     const productKey = `${topic.id}:${product.id}`;
     const isFavProd = favoriteProductKeys.includes(productKey);
-    const isCompared = compareKeys.includes(productKey);
     const noteText = personalNotes[productKey] ?? '';
     const isNoteOpen = !!openNoteKeys[productKey] || noteText.trim().length > 0;
 
@@ -209,22 +203,6 @@ export const StrengthTopicCatalogView: React.FC<StrengthTopicCatalogViewProps> =
                   <Star
                     className={`w-3.5 h-3.5 ${isFavProd ? 'fill-amber-400' : ''}`}
                   />
-                </button>
-              )}
-
-              {onAddToCompare && (
-                <button
-                  type="button"
-                  onClick={() => onAddToCompare(productKey)}
-                  data-testid={`compare-product-${product.id}`}
-                  title="Comparar lado a lado (X vs Y)"
-                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-                    isCompared
-                      ? 'bg-blue-600/25 border-blue-500 text-blue-300'
-                      : 'bg-[#09090b] border-[#27272a] text-zinc-400 hover:text-blue-300 hover:border-zinc-600'
-                  }`}
-                >
-                  <Scale className="w-3.5 h-3.5" />
                 </button>
               )}
 

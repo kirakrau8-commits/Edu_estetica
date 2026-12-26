@@ -10,12 +10,9 @@ import {
   Wrench,
   Sparkles,
   ShieldAlert,
-  Timer,
   CheckSquare,
-  Search,
   PackageCheck,
   Beaker,
-  ClipboardCheck,
   Shield,
   Palette,
   BookMarked,
@@ -23,15 +20,11 @@ import {
   Camera,
   Flame,
   Lightbulb,
-  Grid3X3,
-  ShieldPlus,
   Moon,
   X,
   Star,
   Bot,
   ListChecks,
-  Scale,
-  Sun,
   MessageSquareShare,
   MapPin,
   CalendarDays,
@@ -55,8 +48,6 @@ interface VsCodeSidebarProps {
   onToggleWorkshopMode: () => void;
   washProgressText: string;
   lowStockCount: number;
-  timerRunning: boolean;
-  timerDisplay: string;
   savedWorkbenchCount?: number;
 }
 
@@ -99,10 +90,6 @@ const renderLeafIcon = (viewId: WorkspaceViewId, isActive: boolean) => {
       return <Bot className={cls} />;
     case 'guided-flow':
       return <ListChecks className={cls} />;
-    case 'product-comparator':
-      return <Scale className={cls} />;
-    case 'inspection-light':
-      return <Sun className={cls} />;
     case 'post-service-emergency':
       return <MessageSquareShare className={cls} />;
     case 'all-procedures':
@@ -111,22 +98,12 @@ const renderLeafIcon = (viewId: WorkspaceViewId, isActive: boolean) => {
       return <BookOpen className={cls} />;
     case 'pro-techniques':
       return <Lightbulb className={cls} />;
-    case 'surface-matrix':
-      return <Grid3X3 className={cls} />;
-    case 'safety-timer':
-      return <Timer className={cls} />;
-    case 'epi-safety':
-      return <ShieldPlus className={cls} />;
     case 'wash-order':
       return <CheckSquare className={cls} />;
-    case 'stain-finder':
-      return <Search className={cls} />;
     case 'inventory':
       return <PackageCheck className={cls} />;
     case 'calculator':
       return <Beaker className={cls} />;
-    case 'damage-inspection':
-      return <ClipboardCheck className={cls} />;
     case 'combo-simulator':
       return <Sparkles className={cls} />;
     case 'protection-selector':
@@ -157,8 +134,6 @@ export const VsCodeSidebar: React.FC<VsCodeSidebarProps> = ({
   onToggleWorkshopMode,
   washProgressText,
   lowStockCount,
-  timerRunning,
-  timerDisplay,
   savedWorkbenchCount = 0,
 }) => {
   const sidebarSurface = workshopMode
@@ -273,10 +248,6 @@ export const VsCodeSidebar: React.FC<VsCodeSidebarProps> = ({
                       if (item.id === 'inventory' && lowStockCount > 0) {
                         rightMeta = `${lowStockCount} baixo`;
                       }
-                      if (item.id === 'safety-timer' && timerRunning) {
-                        rightMeta = timerDisplay;
-                      }
-
                       return (
                         <button
                           key={item.id}
@@ -300,9 +271,7 @@ export const VsCodeSidebar: React.FC<VsCodeSidebarProps> = ({
                           {rightMeta && (
                             <span
                               className={`text-[10px] font-mono tabular-nums shrink-0 ${
-                                item.id === 'safety-timer' && timerRunning
-                                  ? 'text-amber-400 font-bold'
-                                  : item.id === 'inventory' && lowStockCount > 0
+                                item.id === 'inventory' && lowStockCount > 0
                                   ? 'text-amber-400'
                                   : isActive
                                   ? 'text-blue-300'

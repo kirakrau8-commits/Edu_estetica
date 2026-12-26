@@ -154,17 +154,16 @@ describe('New Guides, Guided Flow, Traps, Inspection Light & Navigation Integrit
     );
   });
 
-  it('includes the new Izer and 2-towel glass pro techniques and wires all new views into VS Code nav tree', () => {
+  it('includes the new Izer and 2-towel glass pro techniques and wires the remaining views into VS Code nav tree', () => {
     const techIds = PRO_TECHNIQUES_LIST.map((t) => t.id);
     assert.ok(techIds.includes('tech-izer-substituicao-acido'));
     assert.ok(techIds.includes('tech-dois-panos-vidro'));
 
     for (const viewId of [
+      'customer-history',
       'minha-bancada',
       'ai-assistant',
       'guided-flow',
-      'product-comparator',
-      'inspection-light',
       'post-service-emergency',
     ] as const) {
       assert.ok(findNavFolderForView(viewId), `View ${viewId} must belong to a VS Code folder`);
@@ -172,6 +171,10 @@ describe('New Guides, Guided Flow, Traps, Inspection Light & Navigation Integrit
       assert.ok(crumbs.length >= 2, `Breadcrumb for ${viewId} must include folder and view`);
     }
 
-    assert.equal(VS_CODE_NAV_TREE.length, 5);
+    assert.equal(VS_CODE_NAV_TREE.length, 4);
+    assert.equal(
+      VS_CODE_NAV_TREE.find((folder) => folder.id === 'exterior-rodas')?.items.length,
+      12
+    );
   });
 });

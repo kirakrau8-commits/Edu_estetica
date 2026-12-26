@@ -10,15 +10,10 @@ import {
   Search,
   ArrowRight,
   MapPin,
-  ClipboardCheck,
-  Timer,
-  Sparkles,
   Layers,
   Shield,
-  Grid3X3,
   PackageCheck,
   Palette,
-  ShieldPlus,
   BookMarked,
   GraduationCap,
   Moon,
@@ -38,11 +33,7 @@ import {
   PhType,
   SoilLevel,
 } from '../data/vonixxDatabase';
-import {
-  ChemicalTimerPreset,
-  PRO_TECHNIQUES_LIST,
-  StockStatus,
-} from '../data/workshopData';
+import { PRO_TECHNIQUES_LIST, StockStatus } from '../data/workshopData';
 import { BrandTierId } from '../data/brandComparisonData';
 import { PRO_DETAILER_CATALOG } from '../data/proDetailerCatalog';
 import {
@@ -51,19 +42,13 @@ import {
   filterProductsCatalog,
   filterEquipmentCatalog,
 } from '../utils/detailingLogic';
-import { formatTimerSeconds } from '../utils/workshopLogic';
 import { ActiveToolTab } from './TopBar';
 import { VonixxBottleMockup } from './VonixxBottleMockup';
 import { EquipmentThumbnail } from './EquipmentThumbnail';
 import { CarInteractiveMap } from './tools/CarInteractiveMap';
-import { DamageInspectionTool } from './tools/DamageInspectionTool';
-import { SafetyTimerTool } from './tools/SafetyTimerTool';
-import { StainDiagnosisTool } from './tools/StainDiagnosisTool';
 import { ProtectionSelectorTool } from './tools/ProtectionSelectorTool';
 import { ComboSimulatorTool } from './tools/ComboSimulatorTool';
-import { SurfaceCompatibilityTool } from './tools/SurfaceCompatibilityTool';
 import { ToolsHardwareGuide } from './tools/ToolsHardwareGuide';
-import { EpiFirstAidTool } from './tools/EpiFirstAidTool';
 import { GlossaryTool } from './tools/GlossaryTool';
 import { QuizTrainingTool } from './tools/QuizTrainingTool';
 import { InventoryShoppingTool } from './tools/InventoryShoppingTool';
@@ -71,9 +56,7 @@ import { OfficialPhotosGallery } from './tools/OfficialPhotosGallery';
 import { ProTechniquesTool } from './tools/ProTechniquesTool';
 import { ProDetailerCatalogTool } from './tools/ProDetailerCatalogTool';
 import { MyWorkbenchTool } from './tools/MyWorkbenchTool';
-import { ProductComparatorTool } from './tools/ProductComparatorTool';
 import { GuidedStepFlowTool } from './tools/GuidedStepFlowTool';
-import { InspectionLightTool } from './tools/InspectionLightTool';
 import { PostServiceAndEmergencyTool } from './tools/PostServiceAndEmergencyTool';
 import { HeadlightPolishTool } from './tools/HeadlightPolishTool';
 import { WorkbenchAiChat } from './tools/WorkbenchAiChat';
@@ -104,16 +87,6 @@ interface QuickToolsPanelProps {
   onChangeStock: (productId: string, status: StockStatus) => void;
   purchaseMap: Record<string, boolean>;
   onTogglePurchase: (productId: string) => void;
-  // Shared live chemical timer props
-  activeTimerPreset: ChemicalTimerPreset;
-  timerRemaining: number;
-  timerRunning: boolean;
-  timerSoundEnabled: boolean;
-  onSelectTimerPreset: (preset: ChemicalTimerPreset) => void;
-  onQuickStartSeconds?: (seconds: number, label: string) => void;
-  onToggleTimerRun: () => void;
-  onResetTimer: () => void;
-  onToggleTimerSound: () => void;
   selectedBrandTiers: Record<string, BrandTierId>;
   onSelectBrandTier: (procId: string, tier: BrandTierId) => void;
   hideHubGrid?: boolean;
@@ -126,9 +99,6 @@ interface QuickToolsPanelProps {
   generalNotes?: string;
   onChangeGeneralNotes?: (value: string) => void;
   presentationMode?: boolean;
-  compareKeys?: string[];
-  onChangeCompareKeys?: (keys: string[]) => void;
-  onAddToCompare?: (productKey: string) => void;
   customProducts?: CustomDetailingProduct[];
   onOpenAddProductModal?: () => void;
   onAddCustomProduct?: (product: CustomDetailingProduct) => void;
@@ -164,23 +134,16 @@ const TOOL_GROUP_MAP: Record<Exclude<ActiveToolTab, null>, ToolGroup> = {
   'minha-bancada': 'box',
   'ai-assistant': 'box',
   'guided-flow': 'box',
-  'product-comparator': 'diagnostico',
-  'inspection-light': 'box',
   'post-service-emergency': 'guias',
-  'damage-inspection': 'box',
   'wash-order': 'box',
-  'safety-timer': 'box',
   calculator: 'box',
   'pro-techniques': 'box',
-  'stain-finder': 'diagnostico',
   'combo-simulator': 'diagnostico',
   'protection-selector': 'diagnostico',
-  'surface-matrix': 'diagnostico',
   products: 'diagnostico',
   'pro-catalog': 'guias',
   inventory: 'diagnostico',
   'tools-guide': 'guias',
-  'epi-safety': 'guias',
   glossary: 'guias',
   quiz: 'guias',
   'real-gallery': 'guias',
@@ -203,15 +166,6 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   onChangeStock,
   purchaseMap,
   onTogglePurchase,
-  activeTimerPreset,
-  timerRemaining,
-  timerRunning,
-  timerSoundEnabled,
-  onSelectTimerPreset,
-  onQuickStartSeconds,
-  onToggleTimerRun,
-  onResetTimer,
-  onToggleTimerSound,
   selectedBrandTiers,
   onSelectBrandTier,
   hideHubGrid = false,
@@ -223,9 +177,6 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   generalNotes = '',
   onChangeGeneralNotes = () => undefined,
   presentationMode = false,
-  compareKeys = [],
-  onChangeCompareKeys = () => undefined,
-  onAddToCompare = () => undefined,
   customProducts = [],
   onOpenAddProductModal,
   onAddCustomProduct,
@@ -425,29 +376,11 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             icon: <MapPin className="w-4 h-4 text-blue-400 shrink-0" />,
           })}
           {renderTile({
-            tab: 'damage-inspection',
-            kicker: 'Entrada',
-            title: 'Mapa de Avarias',
-            subtitle: 'Marcar riscos e amassados',
-            icon: <ClipboardCheck className="w-4 h-4 text-blue-400 shrink-0" />,
-          })}
-          {renderTile({
             tab: 'wash-order',
             kicker: `Checklist · ${washProgress.completedCount}/${washProgress.totalSteps}`,
             title: 'Ordem de Lavagem',
             subtitle: `${washProgress.percentage}% concluído`,
             icon: <CheckSquare className="w-4 h-4 text-blue-400 shrink-0" />,
-          })}
-          {renderTile({
-            tab: 'safety-timer',
-            kicker: timerRunning
-              ? `Rodando · ${formatTimerSeconds(timerRemaining)}`
-              : 'Segurança',
-            title: 'Alertas & Cronômetro',
-            subtitle: 'Misturas, regras e timer',
-            icon: <Timer className="w-4 h-4 text-amber-400 shrink-0" />,
-            accent: 'amber',
-            highlightActive: timerRunning,
           })}
           {renderTile({
             tab: 'calculator',
@@ -470,13 +403,6 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
       {activeGroup === 'diagnostico' && (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {renderTile({
-            tab: 'stain-finder',
-            kicker: 'Qual Produto Usar?',
-            title: 'Diagnóstico Manchas',
-            subtitle: 'Chuva ácida, piche, pneu...',
-            icon: <Sparkles className="w-4 h-4 text-blue-400 shrink-0" />,
-          })}
-          {renderTile({
             tab: 'combo-simulator',
             kicker: 'Pacotes',
             title: 'Simulador de Combos',
@@ -489,14 +415,6 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             title: 'Proteção & Brilho',
             subtitle: 'Ceras, Selantes e 9H',
             icon: <Shield className="w-4 h-4 text-blue-400 shrink-0" />,
-          })}
-          {renderTile({
-            tab: 'surface-matrix',
-            kicker: 'Pode / Não Pode',
-            title: 'Matriz Superfícies',
-            subtitle: 'Black Piano, telas, couro',
-            icon: <Grid3X3 className="w-4 h-4 text-amber-400 shrink-0" />,
-            accent: 'amber',
           })}
           {renderTile({
             tab: 'products',
@@ -539,14 +457,6 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             title: 'Bicos, Pincéis & Panos',
             subtitle: 'Microfibras, cerdas e bicos',
             icon: <Palette className="w-4 h-4 text-blue-400 shrink-0" />,
-          })}
-          {renderTile({
-            tab: 'epi-safety',
-            kicker: 'Saúde no Box',
-            title: 'EPIs & 1º Socorros',
-            subtitle: 'Luvas, óculos e respingos',
-            icon: <ShieldPlus className="w-4 h-4 text-emerald-400 shrink-0" />,
-            accent: 'emerald',
           })}
           {renderTile({
             tab: 'glossary',
@@ -619,7 +529,6 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                 onOpenStrengthTopic ? onOpenStrengthTopic(viewId) : onSelectTool('car-map')
               }
               onJumpToProcedure={onJumpToProcedure}
-              onAddToCompare={onAddToCompare}
             />
           )}
 
@@ -639,57 +548,9 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             <GuidedStepFlowTool workshopMode={workshopMode} />
           )}
 
-          {/* NEW TOOL 11: COMPARADOR LADO A LADO (X vs Y) */}
-          {activeTool === 'product-comparator' && (
-            <ProductComparatorTool
-              selectedKeys={compareKeys}
-              onChangeSelectedKeys={onChangeCompareKeys}
-              workshopMode={workshopMode}
-            />
-          )}
-
-          {/* NEW TOOL 17: LUZ DE INSPEÇÃO DE PINTURA (2700K / 4500K / 6500K) */}
-          {activeTool === 'inspection-light' && (
-            <InspectionLightTool workshopMode={workshopMode} />
-          )}
-
           {/* NEW TOOL 19: PÓS-SERVIÇO (WHATSAPP) & KIT EMERGÊNCIA */}
           {activeTool === 'post-service-emergency' && (
             <PostServiceAndEmergencyTool workshopMode={workshopMode} />
-          )}
-
-          {/* NEW TOOL 10: INSPEÇÃO DE ENTRADA (MAPA DE AVARIAS) */}
-          {activeTool === 'damage-inspection' && (
-            <DamageInspectionTool
-              onClose={() => onSelectTool(null)}
-              workshopMode={workshopMode}
-            />
-          )}
-
-          {/* NEW TOOL 3: ALERTAS DE SEGURANÇA, MISTURAS, REGRAS DE OURO E CRONÔMETRO */}
-          {activeTool === 'safety-timer' && (
-            <SafetyTimerTool
-              onClose={() => onSelectTool(null)}
-              activePreset={activeTimerPreset}
-              remainingSeconds={timerRemaining}
-              isRunning={timerRunning}
-              soundEnabled={timerSoundEnabled}
-              onSelectPreset={onSelectTimerPreset}
-              onQuickStartSeconds={onQuickStartSeconds}
-              onToggleRun={onToggleTimerRun}
-              onResetTimer={onResetTimer}
-              onToggleSound={onToggleTimerSound}
-              workshopMode={workshopMode}
-            />
-          )}
-
-          {/* NEW TOOL 4: GUIA DE DIAGNÓSTICO DE MANCHAS */}
-          {activeTool === 'stain-finder' && (
-            <StainDiagnosisTool
-              onClose={() => onSelectTool(null)}
-              onJumpToProcedure={onJumpToProcedure}
-              workshopMode={workshopMode}
-            />
           )}
 
           {/* NEW TOOL 7: SELETOR DE PROTEÇÃO E DURABILIDADE */}
@@ -709,22 +570,12 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             />
           )}
 
-          {/* NEW TOOL 12: TABELA DE COMPATIBILIDADE DE SUPERFÍCIES */}
-          {activeTool === 'surface-matrix' && (
-            <SurfaceCompatibilityTool onClose={() => onSelectTool(null)} />
-          )}
-
           {/* NEW TOOL 6: GUIA DE BICOS, PINCÉIS E MICROFIBRAS */}
           {activeTool === 'tools-guide' && (
             <ToolsHardwareGuide
               onClose={() => onSelectTool(null)}
               workshopMode={workshopMode}
             />
-          )}
-
-          {/* NEW TOOL 11: GUIA DE EPIs E PRIMEIROS SOCORROS */}
-          {activeTool === 'epi-safety' && (
-            <EpiFirstAidTool onClose={() => onSelectTool(null)} />
           )}
 
           {/* NEW TOOL 9: GLOSSÁRIO RÁPIDO */}

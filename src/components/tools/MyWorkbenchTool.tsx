@@ -5,7 +5,6 @@ import {
   Trash2,
   ArrowRight,
   EyeOff,
-  Scale,
   MapPin,
   Sparkles,
 } from 'lucide-react';
@@ -33,7 +32,6 @@ interface MyWorkbenchToolProps {
   workshopMode: boolean;
   onOpenView: (viewId: WorkspaceViewId) => void;
   onJumpToProcedure: (procedureId: string, productName: string) => void;
-  onAddToCompare: (productKey: string) => void;
 }
 
 export const MyWorkbenchTool: React.FC<MyWorkbenchToolProps> = ({
@@ -49,7 +47,6 @@ export const MyWorkbenchTool: React.FC<MyWorkbenchToolProps> = ({
   workshopMode,
   onOpenView,
   onJumpToProcedure,
-  onAddToCompare,
 }) => {
   const allProducts = getAllComparableProducts();
   const savedProducts: ComparableProductItem[] = favoriteProductKeys
@@ -174,15 +171,6 @@ export const MyWorkbenchTool: React.FC<MyWorkbenchToolProps> = ({
                         {item.product.brand} · {lvl.emoji} {lvl.shortLabel}
                       </span>
                       <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => onAddToCompare(item.key)}
-                          title="Enviar para o comparador X vs Y"
-                          aria-label={`Comparar ${item.product.officialName}`}
-                          className="p-1.5 rounded-lg bg-[#18181b] border border-[#27272a] hover:border-blue-500 text-zinc-300 hover:text-blue-300 cursor-pointer"
-                        >
-                          <Scale className="w-3.5 h-3.5" />
-                        </button>
                         <button
                           type="button"
                           onClick={() => onToggleFavoriteProduct(item.key)}

@@ -7,23 +7,16 @@ export type ActiveToolTab =
   | 'minha-bancada'
   | 'ai-assistant'
   | 'guided-flow'
-  | 'product-comparator'
-  | 'inspection-light'
   | 'post-service-emergency'
-  | 'damage-inspection'
   | 'wash-order'
-  | 'safety-timer'
   | 'calculator'
   | 'pro-techniques'
-  | 'stain-finder'
   | 'combo-simulator'
   | 'protection-selector'
-  | 'surface-matrix'
   | 'products'
   | 'pro-catalog'
   | 'inventory'
   | 'tools-guide'
-  | 'epi-safety'
   | 'glossary'
   | 'quiz'
   | 'real-gallery'
@@ -114,15 +107,15 @@ export const TopBar: React.FC<TopBarProps> = ({
           Checklist
         </a>
         <a
-          href="#seguranca-cronometro"
-          onClick={(e) => handleNavClick(e, 'safety-timer')}
+          href="#assistente-ia"
+          onClick={(e) => handleNavClick(e, 'ai-assistant')}
           className={`hover:text-zinc-100 transition-colors whitespace-nowrap shrink-0 ${
-            activeTool === 'safety-timer'
-              ? 'text-amber-400 underline underline-offset-8 decoration-amber-500 decoration-2'
+            activeTool === 'ai-assistant'
+              ? 'text-blue-400 underline underline-offset-8 decoration-blue-500 decoration-2'
               : ''
           }`}
         >
-          Cronômetro
+          Assistente IA
         </a>
         <a
           href="#estoque"
