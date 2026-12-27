@@ -17,6 +17,7 @@ import {
   Building2,
   Save,
   Calculator,
+  FileText,
 } from 'lucide-react';
 import {
   CustomDetailingProduct,
@@ -42,6 +43,7 @@ import {
 import { downloadProntuarioPdf } from '../../utils/prontuarioPdfGenerator';
 import { ProntuarioPdfCard } from './ProntuarioPdfCard';
 import { AssistantBusinessTools } from './AssistantBusinessTools';
+import { ServiceReportWizard } from './ServiceReportWizard';
 import {
   consumeNextOsNumber,
   loadStudioProfile,
@@ -167,6 +169,7 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
 }) => {
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [businessToolsOpen, setBusinessToolsOpen] = useState<boolean>(false);
+  const [serviceReportOpen, setServiceReportOpen] = useState<boolean>(false);
   const [chatTheme, setChatTheme] = useState<ChatThemeMode>(getInitialChatTheme);
   const [studioProfile, setStudioProfile] =
     useState<StudioContactProfile>(loadStudioProfile);
@@ -615,6 +618,22 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
           >
             <Calculator className="w-4 h-4" />
             <span className="hidden sm:inline">Gestão rápida</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setServiceReportOpen(true)}
+            title="Preencher e gerar relatório do serviço em PDF"
+            aria-label="Gerar relatório do serviço"
+            data-testid="open-service-report-btn"
+            className={`inline-flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer border ${
+              isDark
+                ? 'bg-emerald-900/40 hover:bg-emerald-900/70 text-emerald-100 border-emerald-800'
+                : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-200'
+            }`}
+          >
+            <FileText className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">Relatório do serviço</span>
           </button>
 
           <button
@@ -1173,12 +1192,24 @@ export const WorkbenchAiChat: React.FC<WorkbenchAiChatProps> = ({
     </div>
   );
 
+  const serviceReportWizard = (
+    <ServiceReportWizard
+      isOpen={serviceReportOpen}
+      isDark={isDark}
+      customProducts={customProducts}
+      studioProfile={studioProfile}
+      onAddCustomProduct={onAddCustomProduct}
+      onClose={() => setServiceReportOpen(false)}
+    />
+  );
+
   if (mode === 'page') {
-    return <div className="w-full">{renderChatBody(false)}</div>;
+    return <>{serviceReportWizard}<div className="w-full">{renderChatBody(false)}</div></>;
   }
 
   return (
     <>
+      {serviceReportWizard}
       {drawerOpen ? (
         <div
           role="dialog"

@@ -36,6 +36,7 @@ interface AddProductAiModalProps {
   isOpen: boolean;
   initialPrompt?: string;
   initialProduct?: CustomDetailingProduct;
+  initialAreaId?: ProAreaId;
   onClose: () => void;
   onSaveProduct: (product: CustomDetailingProduct) => void;
 }
@@ -114,6 +115,7 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
   isOpen,
   initialPrompt = '',
   initialProduct,
+  initialAreaId,
   onClose,
   onSaveProduct,
 }) => {
@@ -135,14 +137,26 @@ export const AddProductAiModal: React.FC<AddProductAiModalProps> = ({
         const { id: _id, createdAt: _createdAt, ...productDraft } = initialProduct;
         setDraft(productDraft);
       } else if (!initialPrompt) {
-        setDraft(createEmptyCustomProductDraft());
+        const emptyDraft = createEmptyCustomProductDraft();
+        if (initialAreaId) {
+          const areaMeta = AREA_TO_CATEGORY_MAP[initialAreaId];
+          setDraft({
+            ...emptyDraft,
+            areaId: initialAreaId,
+            relatedCategory: areaMeta.category,
+            relatedProcedureId: areaMeta.procedureId,
+            dilution: 'Não informado',
+          });
+        } else {
+          setDraft(emptyDraft);
+        }
       }
     } else if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
       setAiLoading(false);
     }
-  }, [isOpen, initialPrompt, initialProduct]);
+  }, [isOpen, initialPrompt, initialProduct, initialAreaId]);
 
   useEffect(() => {
     return () => {
