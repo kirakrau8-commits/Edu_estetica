@@ -22,7 +22,10 @@ import {
   createEmptyServiceReport,
   createServiceReportTemplate,
   DEFAULT_SERVICE_REPORT_SERVICES,
+  formatServiceReportCurrency,
   formatServiceReportDate,
+  getServiceReportFinancialErrors,
+  getServiceReportFinancialSummary,
   getServiceReportProductsForArea,
   hasServiceReportContent,
   loadServiceReportTemplates,
@@ -51,7 +54,7 @@ import { AddProductAiModal } from '../AddProductAiModal';
 
 const STEPS = [
   { label: 'Cliente e veículo', title: 'Dados do atendimento' },
-  { label: 'Serviços', title: 'Serviços realizados' },
+  { label: 'Serviços e valores', title: 'Serviços realizados e valores' },
   { label: 'Produtos', title: 'Produtos por parte do veículo' },
   { label: 'Observações', title: 'Observações e cuidados' },
   { label: 'Prévia', title: 'Revise antes de gerar' },
@@ -63,6 +66,17 @@ const CONDITION_OPTIONS: Array<{ value: ServiceReportCondition | ''; label: stri
   { value: 'moderadamente-sujo', label: 'Moderadamente sujo' },
   { value: 'muito-sujo', label: 'Muito sujo' },
 ];
+
+const PAYMENT_METHOD_OPTIONS = [
+  'Pix',
+  'Dinheiro',
+  'Cartão de débito',
+  'Cartão de crédito',
+  'Transferência',
+  'Outro',
+] as const;
+
+const PAYMENT_STATUS_OPTIONS = ['Pago', 'Pendente', 'Parcial'] as const;
 
 const inputClass = 'min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-950 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100';
 const cardClass = 'rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950/70';
@@ -137,6 +151,8 @@ export const ServiceReportWizard: React.FC<ServiceReportWizardProps> = ({
     ...(studioProfile.chavePix.trim() ? [`Pix: ${studioProfile.chavePix.trim()}`] : []),
   ];
   const meaningfulContent = hasServiceReportContent(report);
+  const financialSummary = getServiceReportFinancialSummary(report);
+  const financialErrors = getServiceReportFinancialErrors(financialSummary);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -156,6 +172,19 @@ export const ServiceReportWizard: React.FC<ServiceReportWizardProps> = ({
     key: 'services' | 'observations' | 'recommendedCare',
     value: string
   ) => setReport((current) => ({ ...current, [key]: toggleStringSelection(current[key], value) }));
+
+  const toggleService = (service: string) => setReport((current) => {
+    const selected = current.services.includes(service);
+    const services = toggleStringSelection(current.services, service);
+    const servicePrices = { ...current.servicePrices };
+    if (selected) delete servicePrices[service];
+    return { ...current, services, servicePrices };
+  });
+
+  const updateServicePrice = (service: string, value: string) => setReport((current) => ({
+    ...current,
+    servicePrices: { ...current.servicePrices, [service]: value },
+  }));
 
   const toggleProduct = (product: ServiceReportProductOption) => {
     setReport((current) => toggleServiceReportProduct(current, activeArea, product));
@@ -193,6 +222,7 @@ export const ServiceReportWizard: React.FC<ServiceReportWizardProps> = ({
     setReport((current) => ({
       ...current,
       services: current.services.filter((item) => item !== service),
+      servicePrices: Object.fromEntries(Object.entries(current.servicePrices).filter(([name]) => name !== service)),
     }));
   };
 
@@ -231,6 +261,10 @@ export const ServiceReportWizard: React.FC<ServiceReportWizardProps> = ({
 
   const handleGeneratePdf = async () => {
     if (!meaningfulContent || generating) return;
+    if (financialErrors.length) {
+      setFeedback({ type: 'error', text: financialErrors.join(' ') });
+      return;
+    }
     setGenerating(true);
     setFeedback(null);
     try {
@@ -268,6 +302,9 @@ export const ServiceReportWizard: React.FC<ServiceReportWizardProps> = ({
   const sectionHeadingClass = `text-base font-extrabold ${isDark ? 'text-white' : 'text-zinc-950'}`;
   const secondaryTextClass = isDark ? 'text-zinc-300' : 'text-zinc-600';
   const selectedTemplate = templates.find((item) => item.id === selectedTemplateId);
+  const hasFinancialDetails = financialSummary.serviceLines.some((line) => line.amount !== undefined)
+    || financialSummary.discount !== undefined
+    || Boolean(report.paymentMethod || report.paymentStatus);
 
   return (
     <>
@@ -285,7 +322,7 @@ export const ServiceReportWizard: React.FC<ServiceReportWizardProps> = ({
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white"><FileText className="h-5 w-5" /></div>
                 <div className="min-w-0">
                   <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-blue-600 dark:text-blue-300">Assistente de relatório</p>
-                  <h2 id="service-report-title" className="truncate text-lg font-black sm:text-xl">Gerar relatório do serviço</h2>
+                  <h2 id="service-report-title" className="text-base leading-tight font-black sm:text-xl">Gerar relatório do serviço</h2>
                   <p className={`text-xs ${secondaryTextClass}`}>Etapa {step + 1} de {STEPS.length} · {STEPS[step].title}</p>
                 </div>
               </div>
@@ -337,7 +374,7 @@ export const ServiceReportWizard: React.FC<ServiceReportWizardProps> = ({
                   {serviceOptions.map((service) => (
                     <div key={service} className="relative">
                       <label className={`${checkboxClasses(report.services.includes(service), isDark)} pr-10`}>
-                        <input type="checkbox" checked={report.services.includes(service)} onChange={() => toggleSelection('services', service)} className="h-4 w-4 accent-blue-600" />
+                        <input type="checkbox" checked={report.services.includes(service)} onChange={() => toggleService(service)} className="h-4 w-4 accent-blue-600" />
                         <span>{service}</span>
                         {report.services.includes(service) && <Check className="ml-auto h-4 w-4 text-blue-600 dark:text-blue-300" />}
                       </label>
@@ -348,6 +385,26 @@ export const ServiceReportWizard: React.FC<ServiceReportWizardProps> = ({
                 <div className={`${cardClass} flex flex-col gap-2 p-3 sm:flex-row`}>
                   <input className={inputClass} value={newService} onChange={(event) => setNewService(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); handleAddService(); } }} maxLength={70} placeholder="Adicionar outro serviço à lista" aria-label="Novo serviço personalizado" />
                   <button type="button" onClick={handleAddService} disabled={!newService.trim()} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-extrabold text-white disabled:opacity-50"><Plus className="h-4 w-4" />Adicionar</button>
+                </div>
+                {report.services.length > 0 && <div className={`${cardClass} space-y-3 p-4`}>
+                  <div><h3 className="text-sm font-extrabold">Preço de cada serviço</h3><p className="mt-1 text-xs leading-relaxed text-zinc-500">Informe os valores em reais. Campos vazios não aparecem no PDF; o valor final só é calculado quando todos os serviços selecionados têm preço.</p></div>
+                  <div className="space-y-2">
+                    {report.services.map((service) => <label key={service} className="grid grid-cols-[minmax(0,1fr)_minmax(120px,160px)] items-center gap-3 rounded-xl border border-zinc-200 p-3 text-sm font-semibold dark:border-zinc-800">
+                      <span className="min-w-0">{service}</span>
+                      <span className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">R$</span><input className={`${inputClass} pl-9`} type="text" inputMode="decimal" autoComplete="off" value={report.servicePrices[service] ?? ''} onChange={(event) => updateServicePrice(service, event.target.value)} placeholder="Não preenchido" aria-label={`Preço para ${service}`} /></span>
+                    </label>)}
+                  </div>
+                  <label className="block max-w-xs space-y-1.5 text-xs font-bold">Desconto (R$), se houver<span className="relative block"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">R$</span><input className={`${inputClass} pl-9`} type="text" inputMode="decimal" autoComplete="off" value={report.discount} onChange={(event) => updateField('discount', event.target.value)} placeholder="Opcional" aria-label="Desconto em reais" /></span></label>
+                  {financialSummary.total !== undefined && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-extrabold text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">Valor final calculado: {formatServiceReportCurrency(financialSummary.total)}</p>}
+                  {financialSummary.unpricedServices.length > 0 && <p className="text-xs text-amber-800 dark:text-amber-200">O total ficará oculto até preencher os preços de todos os serviços selecionados.</p>}
+                  {financialErrors.map((error) => <p key={error} role="alert" className="text-xs font-semibold text-red-700 dark:text-red-300">{error}</p>)}
+                </div>}
+                <div className={`${cardClass} space-y-3 p-4`}>
+                  <div><h3 className="text-sm font-extrabold">Pagamento (opcional)</h3><p className="mt-1 text-xs text-zinc-500">Só será incluído no relatório se você selecionar os campos.</p></div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="space-y-1.5 text-xs font-bold">Forma de pagamento<select className={inputClass} value={report.paymentMethod} onChange={(event) => updateField('paymentMethod', event.target.value)}><option value="">Não informar</option>{PAYMENT_METHOD_OPTIONS.map((method) => <option key={method} value={method}>{method}</option>)}</select></label>
+                    <label className="space-y-1.5 text-xs font-bold">Status do pagamento<select className={inputClass} value={report.paymentStatus} onChange={(event) => updateField('paymentStatus', event.target.value)}><option value="">Não informar</option>{PAYMENT_STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}</select></label>
+                  </div>
                 </div>
               </div>
             )}
@@ -420,7 +477,7 @@ export const ServiceReportWizard: React.FC<ServiceReportWizardProps> = ({
               <div className="space-y-4">
                 <div>
                   <h3 className={sectionHeadingClass}>Prévia do relatório</h3>
-                  <p className={`mt-1 text-sm ${secondaryTextClass}`}>Revise abaixo. O PDF não inclui fotos e omite campos e seções vazios.</p>
+                  <p className={`mt-1 text-sm ${secondaryTextClass}`}>Revise abaixo. O PDF não inclui fotos, omite campos vazios e mostra as áreas atendidas sem listar produtos usados.</p>
                 </div>
                 <article data-testid="service-report-preview" className="mx-auto max-w-2xl overflow-hidden rounded-xl border border-zinc-300 bg-white text-zinc-950 shadow-lg">
                   <header className="flex items-center gap-4 bg-zinc-950 px-4 py-4 text-white sm:px-6">
@@ -428,19 +485,31 @@ export const ServiceReportWizard: React.FC<ServiceReportWizardProps> = ({
                     <div className="min-w-0"><p className="truncate text-sm font-extrabold sm:text-base">{studioProfile.nomeEstetica}</p>{contactLines.length > 0 && <p className="mt-1 text-[10px] leading-relaxed text-zinc-300">{contactLines.join(' · ')}</p>}</div>
                   </header>
                   <div className="space-y-4 p-4 sm:p-6">
-                    <div><h4 className="text-base font-black tracking-wide">RELATÓRIO DO SERVIÇO</h4><div className="mt-1 h-1 w-10 rounded bg-red-600" /></div>
-                    {(report.clientName || report.vehicle || report.color || report.serviceDate) && <PreviewSection title="Cliente e veículo">{report.clientName && <p>Cliente: {report.clientName}</p>}{report.vehicle && <p>Veículo: {report.vehicle}</p>}{report.color && <p>Cor: {report.color}</p>}{report.serviceDate && <p>Data do atendimento: {formatServiceReportDate(report.serviceDate)}</p>}</PreviewSection>}
+                    <div><h4 className="text-xl font-black tracking-wide">RELATÓRIO DO SERVIÇO</h4><div className="mt-2 h-1 w-14 rounded bg-red-600" /></div>
+                    {(report.clientName || report.vehicle || report.color) && <PreviewSection title="Cliente e veículo">{report.clientName && <p>Cliente: {report.clientName}</p>}{report.vehicle && <p>Veículo: {report.vehicle}</p>}{report.color && <p>Cor: {report.color}</p>}</PreviewSection>}
+                    {report.serviceDate && <PreviewSection title="Data do atendimento"><p>{formatServiceReportDate(report.serviceDate)}</p></PreviewSection>}
                     {report.services.length > 0 && <PreviewSection title="Serviços realizados"><BulletList items={report.services} /></PreviewSection>}
-                    {SERVICE_REPORT_AREAS.some(({ id }) => { const area = report.areas[id]; return Boolean(area && (area.condition || area.products.length)); }) && <PreviewSection title="Produtos utilizados por parte do veículo">{SERVICE_REPORT_AREAS.map(({ id, label }) => { const area = report.areas[id]; if (!area || (!area.condition && area.products.length === 0)) return null; return <div key={id} className="mb-2 last:mb-0"><p className="font-extrabold">{label}</p>{area.condition && <p className="text-zinc-600">Condição encontrada: {SERVICE_REPORT_CONDITION_LABELS[area.condition]}</p>}{area.products.length > 0 && <BulletList items={area.products.map((product) => `${product.brand}: ${product.name}${product.volume ? ` (${product.volume})` : ''}`)} />}</div>; })}</PreviewSection>}
+                    {SERVICE_REPORT_AREAS.some(({ id }) => { const area = report.areas[id]; return Boolean(area && (area.condition || area.products.length)); }) && <PreviewSection title="Partes atendidas e condição">{SERVICE_REPORT_AREAS.map(({ id, label }) => { const area = report.areas[id]; if (!area || (!area.condition && area.products.length === 0)) return null; return <div key={id} className="mb-2 last:mb-0"><p className="font-extrabold">{label}</p>{area.condition && <p className="text-zinc-600">Condição: {SERVICE_REPORT_CONDITION_LABELS[area.condition]}</p>}</div>; })}</PreviewSection>}
                     {(report.observations.length > 0 || report.customObservation.trim()) && <PreviewSection title="Observações"><BulletList items={[...report.observations, ...(report.customObservation.trim() ? [report.customObservation.trim()] : [])]} /></PreviewSection>}
                     {report.recommendedCare.length > 0 && <PreviewSection title="Cuidados recomendados"><BulletList items={report.recommendedCare} /></PreviewSection>}
+                    {hasFinancialDetails && <PreviewSection title="Resumo financeiro">
+                      {financialSummary.serviceLines.filter((line) => line.amount !== undefined).map((line) => <p key={line.service} className="flex justify-between gap-3"><span>{line.service}</span><span className="shrink-0 font-semibold">{formatServiceReportCurrency(line.amount!)}</span></p>)}
+                      {financialSummary.subtotal !== undefined && <p className="flex justify-between gap-3 border-t border-zinc-200 pt-2 font-semibold"><span>Subtotal dos serviços</span><span>{formatServiceReportCurrency(financialSummary.subtotal)}</span></p>}
+                      {financialSummary.discount !== undefined && <p className="flex justify-between gap-3"><span>Desconto</span><span>{formatServiceReportCurrency(financialSummary.discount)}</span></p>}
+                      {report.paymentMethod && <p>Forma de pagamento: {report.paymentMethod}</p>}
+                      {report.paymentStatus && <p>Status do pagamento: {report.paymentStatus}</p>}
+                      {financialSummary.total !== undefined && <p className="mt-2 rounded-lg bg-red-700 px-3 py-3 text-center text-base font-black text-white">Valor final cobrado: {formatServiceReportCurrency(financialSummary.total)}</p>}
+                    </PreviewSection>}
+                    {financialSummary.unpricedServices.length > 0 && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">O valor final não será exibido enquanto houver serviço sem preço informado. Nenhum valor será estimado.</p>}
+                    {financialErrors.map((error) => <p key={error} role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-800">{error}</p>)}
+                    <p className="rounded-lg bg-zinc-100 px-3 py-3 text-center text-sm font-semibold text-zinc-700">{studioProfile.mensagemRodape.trim() || 'Obrigado pela confiança em nosso trabalho!'}</p>
                     {!meaningfulContent && <p className="rounded-lg border border-dashed border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">Selecione ao menos um serviço, produto, condição, observação ou cuidado antes de gerar o PDF.</p>}
                   </div>
                   <footer className="border-t border-zinc-200 px-4 py-3 text-[10px] text-zinc-500 sm:px-6">{studioProfile.nomeEstetica}</footer>
                 </article>
 
                 <div className={`${cardClass} space-y-3 p-4`}>
-                  <div><h3 className="text-sm font-extrabold">Salvar esta combinação como modelo</h3><p className="mt-1 text-xs leading-relaxed text-zinc-500">O modelo guarda serviços, produtos, condições e opções selecionadas, mas não guarda identidade do cliente, veículo, data ou texto da observação personalizada.</p></div>
+                  <div><h3 className="text-sm font-extrabold">Salvar esta combinação como modelo</h3><p className="mt-1 text-xs leading-relaxed text-zinc-500">O modelo guarda serviços, produtos, condições e opções selecionadas; não guarda identidade, observação livre nem preço, desconto ou dados de pagamento do atendimento.</p></div>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <input className={inputClass} value={templateName} onChange={(event) => setTemplateName(event.target.value)} maxLength={60} placeholder="Ex.: Lavagem técnica + proteção" aria-label="Nome do modelo de atendimento" />
                     <button type="button" onClick={handleSaveTemplate} disabled={!templateName.trim()} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-sm font-extrabold text-white disabled:opacity-50"><Save className="h-4 w-4" />Salvar como modelo</button>
@@ -456,7 +525,7 @@ export const ServiceReportWizard: React.FC<ServiceReportWizardProps> = ({
             <button type="button" onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={step === 0 || generating} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-zinc-300 px-3 py-2 text-sm font-bold text-zinc-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200"><ArrowLeft className="h-4 w-4" />Voltar</button>
             <button type="button" onClick={handleClearForm} disabled={generating} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900 disabled:opacity-50 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"><Trash2 className="h-4 w-4" />Limpar formulário</button>
             <button type="button" onClick={() => { setFeedback(null); setStep((current) => Math.min(STEPS.length - 1, current + 1)); }} disabled={step === STEPS.length - 1 || generating} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40">Próximo<ArrowRight className="h-4 w-4" /></button>
-            {step === STEPS.length - 1 ? <button type="button" onClick={() => void handleGeneratePdf()} disabled={!meaningfulContent || generating} data-testid="generate-service-report-pdf-btn" className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-extrabold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-1">{generating ? <><Loader2 className="h-4 w-4 animate-spin" />Gerando PDF...</> : <><Download className="h-4 w-4" />Gerar PDF</>}</button> : <button type="button" disabled className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-extrabold text-white opacity-40 sm:col-span-1" title="Disponível após revisar a prévia"><Download className="h-4 w-4" />Gerar PDF</button>}
+            {step === STEPS.length - 1 ? <button type="button" onClick={() => void handleGeneratePdf()} disabled={!meaningfulContent || generating || financialErrors.length > 0} data-testid="generate-service-report-pdf-btn" className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-extrabold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-1">{generating ? <><Loader2 className="h-4 w-4 animate-spin" />Gerando PDF...</> : <><Download className="h-4 w-4" />Gerar PDF</>}</button> : <button type="button" disabled className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-extrabold text-white opacity-40 sm:col-span-1" title="Disponível após revisar a prévia"><Download className="h-4 w-4" />Gerar PDF</button>}
           </footer>
         </section>
       </div>

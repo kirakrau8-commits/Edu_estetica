@@ -41,13 +41,18 @@ test('gera PDF A4 válido com dados informados, contatos do estúdio e condiçã
   assert.equal(doc.getNumberOfPages(), 1);
 
   const commands = pageCommands(doc).join('\n');
-  assert.match(commands, /Cliente: Ana Ribeiro/);
-  assert.match(commands, /Veículo: Honda Civic/);
+  assert.match(commands, /Cliente/);
+  assert.match(commands, /Ana Ribeiro/);
+  assert.match(commands, /Veículo/);
+  assert.match(commands, /Honda Civic/);
   assert.match(commands, /Lavagem técnica/);
-  assert.match(commands, /V-Floc/);
   assert.match(commands, /Muito sujo/);
+  assert.match(commands, /PARTES ATENDIDAS E CONDIÇÃO/);
+  assert.doesNotMatch(commands, /V-Floc/);
+  assert.doesNotMatch(commands, /PRODUTOS UTILIZADOS/);
   assert.match(commands, /contato@eduestetica\.com\.br/);
-  assert.match(commands, /Pix: 62991180436/);
+  assert.match(commands, /Pix:/);
+  assert.match(commands, /62991180436/);
 });
 
 test('oculta campos de identidade vazios e condição não selecionada no PDF', () => {
@@ -61,12 +66,56 @@ test('oculta campos de identidade vazios e condição não selecionada no PDF', 
 
   assert.ok(doc.output('datauristring').startsWith('data:application/pdf'));
   assert.match(commands, /Higienização/);
-  assert.match(commands, /Produto motor/);
+  assert.match(commands, /Motor/);
+  assert.doesNotMatch(commands, /Produto motor/);
+  assert.doesNotMatch(commands, /VALOR FINAL COBRADO/);
   assert.doesNotMatch(commands, /Cliente:/);
   assert.doesNotMatch(commands, /Veículo:/);
   assert.doesNotMatch(commands, /Cor:/);
   assert.doesNotMatch(commands, /Condição encontrada/);
   assert.doesNotMatch(commands, /OBSERVAÇÕES/);
+});
+
+test('mostra preços, desconto, pagamentos e total final em destaque no resumo financeiro', () => {
+  const report = createEmptyServiceReport(new Date(2026, 11, 26));
+  report.services = ['Lavagem técnica', 'Polimento'];
+  report.servicePrices = { 'Lavagem técnica': '150,00', Polimento: '100,00' };
+  report.discount = '20,00';
+  report.paymentMethod = 'Pix';
+  report.paymentStatus = 'Pago';
+  report.areas = { lataria: { condition: 'pouco-sujo', products: [{ key: 'test', brand: 'Vonixx', name: 'Produto não listado' }] } };
+
+  const doc = createServiceReportPdfDoc(report, { logo: null });
+  const commands = pageCommands(doc).join('\n');
+
+  assert.match(commands, /RESUMO FINANCEIRO/);
+  assert.match(commands, /R\$\s*150,00/);
+  assert.match(commands, /R\$\s*100,00/);
+  assert.match(commands, /Desconto/);
+  assert.match(commands, /20,00/);
+  assert.match(commands, /Forma de pagamento/);
+  assert.match(commands, /Pix/);
+  assert.match(commands, /Status do pagamento/);
+  assert.match(commands, /Pago/);
+  assert.match(commands, /VALOR FINAL COBRADO/);
+  assert.match(commands, /R\$\s*230,00/);
+  assert.match(commands, /Obrigado pela preferência!/);
+  assert.match(commands, /Lataria/);
+  assert.doesNotMatch(commands, /Produto não listado/);
+});
+
+test('omite total se faltar preço de algum serviço, mas conserva somente os valores preenchidos', () => {
+  const report = createEmptyServiceReport();
+  report.services = ['Lavagem técnica', 'Polimento'];
+  report.servicePrices = { 'Lavagem técnica': '150,00' };
+  const doc = createServiceReportPdfDoc(report, { logo: null });
+  const commands = pageCommands(doc).join('\n');
+
+  assert.match(commands, /Lavagem técnica/);
+  assert.match(commands, /R\$\s*150,00/);
+  assert.doesNotMatch(commands, /R\$\s*0,00/);
+  assert.doesNotMatch(commands, /Subtotal dos serviços/);
+  assert.doesNotMatch(commands, /VALOR FINAL COBRADO/);
 });
 
 test('mantém contatos em cada página e continua paginando relatórios longos', () => {

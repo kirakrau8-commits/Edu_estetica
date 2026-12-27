@@ -76,10 +76,26 @@ export interface ServiceReportData {
   color: string;
   serviceDate: string;
   services: string[];
+  /** Text values keep localized comma-decimal input intact until parsed. */
+  servicePrices: Record<string, string>;
+  discount: string;
+  paymentMethod: string;
+  paymentStatus: string;
   areas: ServiceReportAreaSelections;
   observations: string[];
   recommendedCare: string[];
   customObservation: string;
+}
+
+export interface ServiceReportFinancialSummary {
+  serviceLines: Array<{ service: string; amount?: number }>;
+  unpricedServices: string[];
+  invalidPriceServices: string[];
+  subtotal?: number;
+  discount?: number;
+  invalidDiscount: boolean;
+  discountExceedsSubtotal: boolean;
+  total?: number;
 }
 
 export interface ServiceReportTemplate {
@@ -110,6 +126,10 @@ export function createEmptyServiceReport(now = new Date()): ServiceReportData {
     color: '',
     serviceDate: localDateInputValue(now),
     services: [],
+    servicePrices: {},
+    discount: '',
+    paymentMethod: '',
+    paymentStatus: '',
     areas: {},
     observations: [],
     recommendedCare: [],
@@ -226,8 +246,91 @@ export function hasServiceReportContent(report: ServiceReportData): boolean {
       hasProductOrCondition ||
       report.observations.length ||
       report.recommendedCare.length ||
-      report.customObservation.trim()
+      report.customObservation.trim() ||
+      report.paymentMethod.trim() ||
+      report.paymentStatus.trim()
   );
+}
+
+/** Parse non-negative BRL input, accepting 1234,56, 1.234,56 and 1234.56. */
+export function parseServiceReportMoney(value: string): number | undefined {
+  const raw = value.trim().replace(/^R\$\s*/i, '').replace(/\s/g, '');
+  if (!raw) return undefined;
+  if (raw.startsWith('-') || raw.startsWith('+')) return undefined;
+
+  let normalized: string;
+  if (raw.includes(',')) {
+    if (!/^\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?$/.test(raw) && !/^\d+(?:,\d{1,2})?$/.test(raw)) {
+      return undefined;
+    }
+    normalized = raw.replace(/\./g, '').replace(',', '.');
+  } else {
+    if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) return undefined;
+    normalized = raw;
+  }
+
+  const amount = Number(normalized);
+  if (!Number.isFinite(amount) || amount < 0) return undefined;
+  return Math.round((amount + Number.EPSILON) * 100) / 100;
+}
+
+export function formatServiceReportCurrency(amount: number): string {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(amount);
+}
+
+/**
+ * The grand total is available only when every selected service has a valid
+ * price. This prevents a partial sum from being presented as the final amount.
+ */
+export function getServiceReportFinancialSummary(
+  report: ServiceReportData
+): ServiceReportFinancialSummary {
+  const serviceLines = report.services.map((service) => {
+    const raw = report.servicePrices?.[service]?.trim() ?? '';
+    return { service, raw, amount: raw ? parseServiceReportMoney(raw) : undefined };
+  });
+  const unpricedServices = serviceLines.filter((line) => !line.raw).map((line) => line.service);
+  const invalidPriceServices = serviceLines
+    .filter((line) => Boolean(line.raw) && line.amount === undefined)
+    .map((line) => line.service);
+  const allPricesComplete = serviceLines.length > 0 && unpricedServices.length === 0 && invalidPriceServices.length === 0;
+  const subtotal = allPricesComplete
+    ? Math.round(serviceLines.reduce((sum, line) => sum + (line.amount ?? 0), 0) * 100) / 100
+    : undefined;
+  const rawDiscount = report.discount.trim();
+  const parsedDiscount = rawDiscount ? parseServiceReportMoney(rawDiscount) : undefined;
+  const invalidDiscount = Boolean(rawDiscount) && parsedDiscount === undefined;
+  const discount = parsedDiscount;
+  const discountExceedsSubtotal = subtotal !== undefined && discount !== undefined && discount > subtotal;
+  const total = subtotal !== undefined && !invalidDiscount && !discountExceedsSubtotal
+    ? Math.round((subtotal - (discount ?? 0)) * 100) / 100
+    : undefined;
+
+  return {
+    serviceLines: serviceLines.map(({ service, amount }) => ({ service, ...(amount !== undefined ? { amount } : {}) })),
+    unpricedServices,
+    invalidPriceServices,
+    ...(subtotal !== undefined ? { subtotal } : {}),
+    ...(discount !== undefined ? { discount } : {}),
+    invalidDiscount,
+    discountExceedsSubtotal,
+    ...(total !== undefined ? { total } : {}),
+  };
+}
+
+export function getServiceReportFinancialErrors(
+  summary: ServiceReportFinancialSummary
+): string[] {
+  const errors: string[] = [];
+  if (summary.invalidPriceServices.length) {
+    errors.push(`Revise o preço informado para: ${summary.invalidPriceServices.join(', ')}.`);
+  }
+  if (summary.invalidDiscount) errors.push('Informe o desconto em reais, por exemplo 20,00, ou deixe o campo vazio.');
+  if (summary.discountExceedsSubtotal) errors.push('O desconto não pode ser maior que o subtotal dos serviços.');
+  return errors;
 }
 
 export function createServiceReportTemplate(
@@ -276,6 +379,11 @@ export function applyServiceReportTemplate(
   return {
     ...report,
     services: [...template.services],
+    // Models intentionally do not carry a previous customer's transaction values.
+    servicePrices: {},
+    discount: '',
+    paymentMethod: '',
+    paymentStatus: '',
     areas,
     observations: [...template.observations],
     recommendedCare: [...template.recommendedCare],

@@ -7,7 +7,11 @@ import {
   buildServiceReportPdfFilename,
   createEmptyServiceReport,
   createServiceReportTemplate,
+  formatServiceReportCurrency,
+  getServiceReportFinancialErrors,
+  getServiceReportFinancialSummary,
   getServiceReportProductsForArea,
+  parseServiceReportMoney,
   setServiceReportAreaCondition,
   toggleServiceReportProduct,
 } from './serviceReportLogic';
@@ -67,6 +71,10 @@ test('modelo reutilizável omite identidade e observação livre, preservando da
   original.color = 'Azul';
   original.serviceDate = '2026-12-20';
   original.services = ['Lavagem técnica'];
+  original.servicePrices = { 'Lavagem técnica': '150,00' };
+  original.discount = '20,00';
+  original.paymentMethod = 'Pix';
+  original.paymentStatus = 'Pago';
   original.customObservation = 'Texto com possível dado pessoal';
   original.areas = { lataria: { condition: 'pouco-sujo', products: [] } };
 
@@ -86,8 +94,61 @@ test('modelo reutilizável omite identidade e observação livre, preservando da
   assert.equal(applied.vehicle, 'Carro novo');
   assert.equal(applied.serviceDate, nextClient.serviceDate);
   assert.equal(applied.customObservation, 'Nota digitada agora');
+  assert.deepEqual(applied.servicePrices, {});
+  assert.equal(applied.discount, '');
+  assert.equal(applied.paymentMethod, '');
+  assert.equal(applied.paymentStatus, '');
   assert.deepEqual(applied.services, ['Lavagem técnica']);
   assert.equal(applied.areas.lataria?.condition, 'pouco-sujo');
+});
+
+test('interpreta valores BRL com vírgula decimal e formata em pt-BR', () => {
+  assert.equal(parseServiceReportMoney('1.234,56'), 1234.56);
+  assert.equal(parseServiceReportMoney('87,5'), 87.5);
+  assert.equal(parseServiceReportMoney('100.25'), 100.25);
+  assert.equal(parseServiceReportMoney(''), undefined);
+  assert.equal(parseServiceReportMoney('-10,00'), undefined);
+  assert.equal(parseServiceReportMoney('texto'), undefined);
+  assert.equal(formatServiceReportCurrency(1234.5), 'R$ 1.234,50');
+});
+
+test('calcula subtotal, desconto e total somente quando todos os serviços têm preços válidos', () => {
+  const report = createEmptyServiceReport();
+  report.services = ['Lavagem técnica', 'Polimento'];
+  report.servicePrices = { 'Lavagem técnica': '150,00', Polimento: '1.200,50' };
+  report.discount = '50,50';
+  const summary = getServiceReportFinancialSummary(report);
+
+  assert.equal(summary.subtotal, 1350.5);
+  assert.equal(summary.discount, 50.5);
+  assert.equal(summary.total, 1300);
+  assert.deepEqual(getServiceReportFinancialErrors(summary), []);
+
+  report.servicePrices = { 'Lavagem técnica': '150,00' };
+  const incomplete = getServiceReportFinancialSummary(report);
+  assert.equal(incomplete.subtotal, undefined);
+  assert.equal(incomplete.total, undefined);
+  assert.deepEqual(incomplete.unpricedServices, ['Polimento']);
+  assert.equal(incomplete.serviceLines[0].amount, 150);
+  assert.equal(incomplete.serviceLines[1].amount, undefined);
+});
+
+test('não calcula total com preço inválido nem aceita desconto acima do subtotal', () => {
+  const report = createEmptyServiceReport();
+  report.services = ['Lavagem técnica'];
+  report.servicePrices = { 'Lavagem técnica': '-20,00' };
+  const invalidPrice = getServiceReportFinancialSummary(report);
+  assert.equal(invalidPrice.total, undefined);
+  assert.deepEqual(getServiceReportFinancialErrors(invalidPrice), ['Revise o preço informado para: Lavagem técnica.']);
+
+  report.servicePrices = { 'Lavagem técnica': '100,00' };
+  report.discount = '150,00';
+  const excessiveDiscount = getServiceReportFinancialSummary(report);
+  assert.equal(excessiveDiscount.total, undefined);
+  assert.deepEqual(getServiceReportFinancialErrors(excessiveDiscount), ['O desconto não pode ser maior que o subtotal dos serviços.']);
+
+  report.discount = 'abc';
+  assert.equal(getServiceReportFinancialSummary(report).invalidDiscount, true);
 });
 
 test('nome de arquivo funciona sem identidade e remove acentos e caracteres inseguros', () => {
