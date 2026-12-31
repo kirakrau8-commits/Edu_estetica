@@ -19,6 +19,7 @@ import {
   Moon,
   Camera,
   Lightbulb,
+  Disc,
   Flame,
   Plus,
   Trash2,
@@ -60,6 +61,8 @@ import { MyWorkbenchTool } from './tools/MyWorkbenchTool';
 import { GuidedStepFlowTool } from './tools/GuidedStepFlowTool';
 import { PostServiceAndEmergencyTool } from './tools/PostServiceAndEmergencyTool';
 import { HeadlightPolishTool } from './tools/HeadlightPolishTool';
+import { PolishingStudioTool } from './tools/PolishingStudioTool';
+import { PolishingProductsCatalog } from './tools/PolishingProductsCatalog';
 import { WorkbenchAiChat } from './tools/WorkbenchAiChat';
 import { ProductActionLinks } from './ProductActionLinks';
 import { WorkspaceViewId } from '../data/navigationTree';
@@ -141,6 +144,7 @@ const TOOL_GROUP_MAP: Record<Exclude<ActiveToolTab, null>, ToolGroup> = {
   'pro-techniques': 'box',
   'combo-simulator': 'diagnostico',
   'protection-selector': 'diagnostico',
+  'polishing-studio': 'box',
   products: 'diagnostico',
   'pro-catalog': 'guias',
   inventory: 'diagnostico',
@@ -188,7 +192,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
   const [activeGroup, setActiveGroup] = useState<ToolGroup>('box');
   const [volumeInput, setVolumeInput] = useState<string>('1000');
   const [selectedDenominator, setSelectedDenominator] = useState<number>(10);
-  const [catalogMode, setCatalogMode] = useState<'pro-br' | 'products' | 'equipment'>('pro-br');
+  const [catalogMode, setCatalogMode] = useState<'pro-br' | 'products' | 'equipment' | 'polishing'>('pro-br');
   const [catalogSearch, setCatalogSearch] = useState<string>('');
   const [catalogPhFilter, setCatalogPhFilter] = useState<PhType | 'all'>('all');
   const [catalogBrandFilter, setCatalogBrandFilter] = useState<'todas' | 'vonixx' | 'outras'>('todas');
@@ -398,6 +402,13 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             subtitle: 'V-Cut no vidro, Izer na lata...',
             icon: <Lightbulb className="w-4 h-4 text-amber-400 shrink-0" />,
             accent: 'amber',
+          })}
+          {renderTile({
+            tab: 'polishing-studio',
+            kicker: 'Rotina prática · Carro atual',
+            title: 'Estúdio de Polimento',
+            subtitle: 'Sequência e checklist independente',
+            icon: <Disc className="w-4 h-4 text-cyan-300 shrink-0" />,
           })}
         </div>
       )}
@@ -630,6 +641,17 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
             />
           )}
 
+          {activeTool === 'polishing-studio' && (
+            <PolishingStudioTool
+              onClose={() => onSelectTool(null)}
+              workshopMode={workshopMode}
+              onOpenProducts={() => {
+                setCatalogMode('polishing');
+                onSelectTool('products');
+              }}
+            />
+          )}
+
           {/* NEW: CATÁLOGO PROFISSIONAL BR (GALÕES 5L & SUCESSOS DAS REDES) */}
           {activeTool === 'pro-catalog' && (
             <ProDetailerCatalogTool
@@ -659,7 +681,7 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                 <div className="flex flex-wrap items-center gap-2">
                   <div
                     role="tablist"
-                    aria-label="Alternar entre Catálogo Pro BR 5L, Produtos Vonixx e Equipamentos"
+                    aria-label="Alternar entre Catálogo Pro BR 5L, Produtos Vonixx, Equipamentos e Polimento"
                     className="inline-flex flex-wrap items-center p-1 rounded-xl bg-[#09090b] border border-[#27272a] gap-1"
                   >
                     <button
@@ -700,6 +722,19 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                       }`}
                     >
                       Equipamentos (24)
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={catalogMode === 'polishing'}
+                      onClick={() => setCatalogMode('polishing')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        catalogMode === 'polishing'
+                          ? 'bg-cyan-600 text-white'
+                          : 'text-zinc-400 hover:text-zinc-100'
+                      }`}
+                    >
+                      Polimento
                     </button>
                   </div>
 
@@ -956,6 +991,11 @@ export const QuickToolsPanel: React.FC<QuickToolsPanelProps> = ({
                     </div>
                   )}
                 </>
+              ) : catalogMode === 'polishing' ? (
+                <PolishingProductsCatalog
+                  workshopMode={workshopMode}
+                  onOpenStudio={() => onSelectTool('polishing-studio')}
+                />
               ) : (
                 <>
                   <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 mb-5">

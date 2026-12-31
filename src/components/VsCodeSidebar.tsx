@@ -28,6 +28,7 @@ import {
   MessageSquareShare,
   MapPin,
   CalendarDays,
+  Disc,
 } from 'lucide-react';
 import {
   VS_CODE_NAV_TREE,
@@ -110,6 +111,8 @@ const renderLeafIcon = (viewId: WorkspaceViewId, isActive: boolean) => {
       return <Shield className={cls} />;
     case 'tools-guide':
       return <Palette className={cls} />;
+    case 'polishing-studio':
+      return <Disc className={cls} />;
     case 'glossary':
       return <BookMarked className={cls} />;
     case 'quiz':
