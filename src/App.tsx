@@ -161,7 +161,6 @@ const TOOL_VIEW_IDS: ReadonlySet<string> = new Set<Exclude<ActiveToolTab, null>>
   'pro-techniques',
   'combo-simulator',
   'protection-selector',
-  'polishing-studio',
   'products',
   'pro-catalog',
   'inventory',

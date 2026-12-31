@@ -31,7 +31,6 @@ export type WorkspaceViewId =
   | 'combo-simulator'
   | 'protection-selector'
   | 'tools-guide'
-  | 'polishing-studio'
   | 'glossary'
   | 'quiz'
   | 'real-gallery'
@@ -116,7 +115,6 @@ export const VS_CODE_NAV_TREE: NavFolderNode[] = [
       { id: 'combo-simulator', label: 'Simulador de Combos' },
       { id: 'protection-selector', label: 'Seletor de Proteção' },
       { id: 'tools-guide', label: 'Equipamentos, Boinas & Lixas' },
-      { id: 'polishing-studio', label: 'Estúdio de Polimento', shortHint: 'Rotina' },
       { id: 'glossary', label: 'Glossário Técnico' },
       { id: 'quiz', label: 'Quiz de Treinamento' },
       { id: 'pro-catalog', label: 'Catálogo Pro BR (5L)' },

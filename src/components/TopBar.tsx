@@ -13,7 +13,6 @@ export type ActiveToolTab =
   | 'pro-techniques'
   | 'combo-simulator'
   | 'protection-selector'
-  | 'polishing-studio'
   | 'products'
   | 'pro-catalog'
   | 'inventory'
